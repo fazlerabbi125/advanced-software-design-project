@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from app.core.dependencies import DbSessionDep
 from app.core.exceptions import AppError, http_error
 from app.models.access import AccessEvent, AccessZone
-from app.models.auth import User, UserRole
 from app.modules.access.dependencies import (
     AccessServiceDep,
     AuthenticatedScannerDep,
@@ -18,7 +17,7 @@ from app.modules.access.schemas import (
     ManualCheckInRequest,
     WaitlistPositionResponse,
 )
-from app.modules.auth.dependencies import CurrentUser, require_roles
+from shared.auth import Caller, CurrentUser, UserRole, require_roles
 
 router = APIRouter(prefix="/access", tags=["access"])
 
@@ -57,7 +56,7 @@ async def manual_check_in(
     payload: ManualCheckInRequest,
     session: DbSessionDep,
     service: AccessServiceDep,
-    staff: Annotated[User, Depends(require_roles(UserRole.STAFF, UserRole.MANAGER))],
+    staff: Annotated[Caller, Depends(require_roles(UserRole.STAFF, UserRole.MANAGER))],
 ) -> Any:
     try:
         result = await service.check_in(

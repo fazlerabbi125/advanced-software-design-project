@@ -8,9 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppError
 from app.models.access import AccessZone
-from app.models.memberships import MembershipEntitlement
 from app.modules.access.occupancy import EntryOutcome, ZoneOccupancy
-from app.modules.memberships.service import MembershipService
+from app.modules.access.readers import MembershipEntitlement, MembershipReader
 from app.shared.constants import SECONDS_PER_MINUTE, ZONE_STAY_MINUTES
 
 logger = logging.getLogger(__name__)
@@ -36,13 +35,13 @@ def stay_seconds(zone: AccessZone) -> int:
 class GymFloorPolicy:
     """Members whose plan includes the gym floor may enter. There is no capacity limit."""
 
-    def __init__(self, memberships: MembershipService, occupancy: ZoneOccupancy) -> None:
+    def __init__(self, memberships: MembershipReader, occupancy: ZoneOccupancy) -> None:
         self.memberships = memberships
         self.occupancy = occupancy
 
     async def check(self, session: AsyncSession, member_id: UUID, zone: AccessZone) -> bool:
         if not await self.memberships.has_entitlement(
-            session, member_id, MembershipEntitlement.GYM_FLOOR_ACCESS
+            member_id, MembershipEntitlement.GYM_FLOOR_ACCESS
         ):
             raise AppError(
                 "your membership plan does not allow access to this zone", HTTPStatus.FORBIDDEN
@@ -63,7 +62,7 @@ class VipAreaPolicy:
     """
 
     def __init__(
-        self, memberships: MembershipService, occupancy: ZoneOccupancy, capacity: int
+        self, memberships: MembershipReader, occupancy: ZoneOccupancy, capacity: int
     ) -> None:
         self.memberships = memberships
         self.occupancy = occupancy
@@ -71,7 +70,7 @@ class VipAreaPolicy:
 
     async def check(self, session: AsyncSession, member_id: UUID, zone: AccessZone) -> bool:
         if not await self.memberships.has_entitlement(
-            session, member_id, MembershipEntitlement.VIP_AREA_ACCESS
+            member_id, MembershipEntitlement.VIP_AREA_ACCESS
         ):
             raise AppError(
                 "your membership plan does not allow access to this zone", HTTPStatus.FORBIDDEN
@@ -98,7 +97,7 @@ class VipAreaPolicy:
 
 
 def build_policies(
-    memberships: MembershipService, occupancy: ZoneOccupancy, vip_room_capacity: int
+    memberships: MembershipReader, occupancy: ZoneOccupancy, vip_room_capacity: int
 ) -> dict[AccessZone, AccessPolicy]:
     gym_floor = GymFloorPolicy(memberships, occupancy)
     vip_area = VipAreaPolicy(memberships, occupancy, vip_room_capacity)

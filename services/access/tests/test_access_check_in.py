@@ -1,32 +1,34 @@
 import unittest
 from unittest.mock import AsyncMock, MagicMock
 
-import app.models  # noqa: F401  (registers every model so User can be created)
+import tests  # noqa: F401  (sets test-only settings before app modules are imported)
 from app.core.exceptions import AppError
 from app.models.access import AccessEvent, AccessZone
-from app.models.auth import User
 from app.modules.access.access_service import AccessService
 
 
 class CheckInAccountTests(unittest.IsolatedAsyncioTestCase):
-    def make_service(self, member):
+    def make_service(self, active):
+        """active: what identity's snapshot says about the account (False also covers a
+        user identity does not know)."""
         session = MagicMock()
-        session.get = AsyncMock(return_value=member)
         session.commit = AsyncMock()
         session.flush = AsyncMock()
         session.rollback = AsyncMock()
         session.refresh = AsyncMock()
         policy = MagicMock()
         policy.check = AsyncMock(return_value=True)
+        identity = MagicMock()
+        identity.is_active = AsyncMock(return_value=active)
         service = AccessService(
             policies={AccessZone.VIP_SAUNA: policy},
             occupancy=MagicMock(),
+            identity=identity,
         )
         return service, session, policy
 
     async def test_disabled_account_is_refused_before_a_place_is_taken(self):
-        disabled = User(email="member@example.test", password_hash="unused", is_active=False)
-        service, session, policy = self.make_service(disabled)
+        service, session, policy = self.make_service(False)
 
         with self.assertRaises(AppError):
             await service.check_in(session, 3, AccessZone.VIP_SAUNA, source="face_recognition")
@@ -34,18 +36,15 @@ class CheckInAccountTests(unittest.IsolatedAsyncioTestCase):
         policy.check.assert_not_awaited()
         session.commit.assert_not_awaited()
 
-    async def test_unknown_member_is_refused(self):
-        service, session, policy = self.make_service(None)
+    async def test_account_is_checked_with_identity_not_a_users_table(self):
+        service, session, _ = self.make_service(True)
 
-        with self.assertRaises(AppError):
-            await service.check_in(session, 999, AccessZone.VIP_SAUNA, source="face_recognition")
+        await service.check_in(session, 3, AccessZone.VIP_SAUNA, source="face_recognition")
 
-        policy.check.assert_not_awaited()
-        session.commit.assert_not_awaited()
+        service.identity.is_active.assert_awaited_once_with(3)
 
     async def test_active_account_goes_on_to_the_zone_rules(self):
-        active = User(email="member@example.test", password_hash="unused", is_active=True)
-        service, session, policy = self.make_service(active)
+        service, session, policy = self.make_service(True)
 
         await service.check_in(session, 3, AccessZone.VIP_SAUNA, source="face_recognition")
 
@@ -58,8 +57,7 @@ class ManualCheckInTests(unittest.IsolatedAsyncioTestCase):
     make_service = CheckInAccountTests.make_service
 
     async def test_manual_check_in_records_the_staff_member_and_reason(self):
-        active = User(email="member@example.test", password_hash="unused", is_active=True)
-        service, session, policy = self.make_service(active)
+        service, session, policy = self.make_service(True)
 
         await service.check_in(
             session,
@@ -78,8 +76,7 @@ class ManualCheckInTests(unittest.IsolatedAsyncioTestCase):
         policy.check.assert_awaited_once_with(session, 3, AccessZone.VIP_SAUNA)
 
     async def test_manual_check_in_without_staff_or_reason_is_refused(self):
-        active = User(email="member@example.test", password_hash="unused", is_active=True)
-        service, session, policy = self.make_service(active)
+        service, session, policy = self.make_service(True)
 
         for staff_id, reason in ((None, "Scanner offline"), (7, None), (7, "")):
             with self.subTest(staff_id=staff_id, reason=reason):
@@ -98,8 +95,7 @@ class ManualCheckInTests(unittest.IsolatedAsyncioTestCase):
         session.commit.assert_not_awaited()
 
     async def test_scanner_check_in_has_no_staff_details(self):
-        active = User(email="member@example.test", password_hash="unused", is_active=True)
-        service, session, _ = self.make_service(active)
+        service, session, _ = self.make_service(True)
 
         await service.check_in(session, 3, AccessZone.VIP_SAUNA, source="face_recognition")
 

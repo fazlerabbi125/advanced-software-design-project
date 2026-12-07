@@ -13,9 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppError
 from app.models.access import AccessEvent, AccessLog, AccessZone
-from app.models.auth import User
 from app.modules.access.occupancy import ZoneOccupancy
 from app.modules.access.policies import AccessPolicy
+from app.modules.access.readers import IdentityReader
 from app.shared.helpers import utc_now
 from shared.base_service import BaseService
 
@@ -33,9 +33,11 @@ class AccessService(BaseService):
         self,
         occupancy: ZoneOccupancy,
         policies: Mapping[AccessZone, AccessPolicy],
+        identity: IdentityReader,
     ):
         self.occupancy = occupancy
         self.policies = policies
+        self.identity = identity
 
     async def check_in(
         self,
@@ -56,8 +58,8 @@ class AccessService(BaseService):
             )
         # Scanner and staff check-ins name the member directly, so the account itself must be
         # checked here; a disabled account is refused even if its membership is still active.
-        member = await session.get(User, member_id)
-        if member is None or not member.is_active:
+        # Identity owns accounts: access reads its snapshot, not a users table.
+        if not await self.identity.is_active(member_id):
             raise AppError("this member account is not active", HTTPStatus.FORBIDDEN)
         policy = self.policies.get(zone)
         if policy is None:

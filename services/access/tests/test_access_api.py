@@ -1,25 +1,26 @@
-import os
 import unittest
 from datetime import UTC, datetime
-from unittest.mock import ANY, AsyncMock, patch
+from unittest.mock import ANY, AsyncMock
 from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.models.access import AccessEvent, AccessLog, AccessZone
-from app.models.auth import User, UserRole
-from app.modules.access.access_service import CheckInResult
-from tests.settings import TEST_ENVIRONMENT
+from shared.auth import Caller, UserRole, get_current_caller
+from shared.testing import apply_test_environment
 
 
 class ManualCheckInApiTests(unittest.TestCase):
     def setUp(self):
-        # Import the router with test-only settings; overridden dependencies never connect.
-        with patch.dict(os.environ, TEST_ENVIRONMENT):
-            from app.modules.access.dependencies import get_access_service
-            from app.modules.access.endpoints.v1 import router
-            from app.modules.auth.dependencies import get_current_user
+        # App modules read the service settings when imported, so set the test-only values
+        # first (real ones are kept); overridden dependencies never connect.
+        apply_test_environment()
+        from app.models.access import AccessEvent, AccessLog, AccessZone
+        from app.modules.access.access_service import CheckInResult
+        from app.modules.access.dependencies import get_access_service
+        from app.modules.access.endpoints.v1 import router
+
+        self.AccessEvent, self.AccessZone = AccessEvent, AccessZone
         self.service = AsyncMock()
         self.member_id = uuid4()
         self.staff_id = uuid4()
@@ -36,10 +37,11 @@ class ManualCheckInApiTests(unittest.TestCase):
             ),
             took_new_place=True,
         )
-        self.current_user = User(id=self.staff_id, role=UserRole.STAFF)
+        # The signed-in person comes from the access token (shared.auth), not a users table.
+        self.current_user = Caller(self.staff_id, UserRole.STAFF)
         app = FastAPI()
         app.include_router(router)
-        app.dependency_overrides[get_current_user] = lambda: self.current_user
+        app.dependency_overrides[get_current_caller] = lambda: self.current_user
         app.dependency_overrides[get_access_service] = lambda: self.service
         self.client = TestClient(app)
 
@@ -58,9 +60,9 @@ class ManualCheckInApiTests(unittest.TestCase):
         self.service.check_in.assert_awaited_once_with(
             ANY,
             self.member_id,
-            AccessZone.VIP_SAUNA,
+            self.AccessZone.VIP_SAUNA,
             source="manual",
-            event=AccessEvent.MANUAL_CHECK_IN,
+            event=self.AccessEvent.MANUAL_CHECK_IN,
             staff_id=self.staff_id,
             reason="Scanner offline",
         )
@@ -87,7 +89,7 @@ class ManualCheckInApiTests(unittest.TestCase):
         self.service.check_in.assert_not_awaited()
 
     def test_members_cannot_check_others_in_manually(self):
-        self.current_user = User(id=self.member_id, role=UserRole.MEMBER)
+        self.current_user = Caller(self.member_id, UserRole.MEMBER)
 
         response = self.post()
 
