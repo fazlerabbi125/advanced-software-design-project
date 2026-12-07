@@ -12,9 +12,9 @@ from app.models import Base, User, UserRole
 from app.modules.auth.service import AuthService
 from app.shared.constants import IDENTITY_EVENT_STREAM
 from shared.snapshots import identity_template_key, identity_user_key, read_snapshot
-from shared.testing import DatabaseTestCase, RedisTestCase
+from shared.testing import DatabaseTestCase, RedisTestCase, internal_headers
 
-INTERNAL = {"X-Internal-Token": "test-internal-token"}
+INTERNAL = internal_headers()
 
 
 class IdentitySnapshotTests(DatabaseTestCase, RedisTestCase):

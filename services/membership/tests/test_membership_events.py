@@ -27,9 +27,9 @@ from app.shared.constants import MEMBERSHIP_EVENT_STREAM
 from shared.exceptions import AppError
 from shared.helpers import utc_today
 from shared.snapshots import membership_key, plan_key, read_snapshot
-from shared.testing import DatabaseTestCase, RedisTestCase
+from shared.testing import DatabaseTestCase, RedisTestCase, internal_headers
 
-INTERNAL = {"X-Internal-Token": "test-internal-token"}
+INTERNAL = internal_headers()
 
 
 class UniqueCheckoutGateway:

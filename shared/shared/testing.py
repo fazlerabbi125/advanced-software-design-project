@@ -16,6 +16,8 @@ from redis.exceptions import RedisError
 from sqlalchemy import MetaData, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from shared.constants import INTERNAL_TOKEN_HEADER
+
 TEST_REDIS_URL = os.environ.get("BFS_TEST_REDIS_URL", "redis://127.0.0.1:6379/15")
 TEST_DATABASE_URL = os.environ.get("BFS_TEST_DATABASE_URL")
 
@@ -37,6 +39,11 @@ def apply_test_environment(**extra: str) -> None:
     """Set test settings unless the developer already provided real ones."""
     for key, value in {**TEST_ENVIRONMENT, **extra}.items():
         os.environ.setdefault(key, value)
+
+
+def internal_headers() -> dict[str, str]:
+    """Header for calling /internal endpoints with the token in effect (CI may set its own)."""
+    return {INTERNAL_TOKEN_HEADER: os.environ["INTERNAL_SERVICE_TOKEN"]}
 
 
 class RedisTestCase(unittest.IsolatedAsyncioTestCase):
