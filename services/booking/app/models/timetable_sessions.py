@@ -11,7 +11,7 @@ from app.models.bookings import BookingResourceType
 
 if TYPE_CHECKING:
     from app.models.bookings import Booking, WaitlistEntry
-    from app.models.facilities import EquipmentUnit
+    from app.models.equipment_units import EquipmentUnit
 
 
 class TimetableSession(Base, IdMixin, TimestampMixin):

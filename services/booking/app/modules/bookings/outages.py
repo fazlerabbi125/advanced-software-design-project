@@ -14,7 +14,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.bookings import Booking, BookingStatus, WaitlistEntry, WaitlistStatus
-from app.models.facilities import EquipmentUnit
+from app.models.equipment_units import EquipmentUnit
 from app.models.timetable_sessions import TimetableSession
 from shared.base_service import BaseService
 
@@ -53,8 +53,8 @@ class UnitOutageHandler(BaseService):
     ) -> OutageOutcome:
         """Move or cancel the future slots of a unit taken out of service.
 
-        Usually the last step after ``FacilitiesService.confirm_fault(commit=False)``, so the
-        fault and its slots are saved together."""
+        Called when booking receives the equipment service's FaultConfirmed event, after
+        marking its local copy of the unit out of service, so both are saved together."""
         outcome = OutageOutcome()
         slots = (
             await session.scalars(

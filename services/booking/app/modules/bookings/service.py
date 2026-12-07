@@ -15,7 +15,7 @@ from app.models.bookings import (
     WaitlistEntry,
     WaitlistStatus,
 )
-from app.models.facilities import EquipmentUnit  # TODO seam: equipment (waiting on Sean)
+from app.models.equipment_units import EquipmentUnit
 from app.models.timetable_sessions import TimetableSession
 from app.modules.bookings.builder import BookingContextBuilder
 from app.modules.bookings.eligibility import (

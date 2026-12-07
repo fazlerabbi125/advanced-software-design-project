@@ -18,7 +18,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.bookings import Booking, BookingStatus
-from app.models.facilities import EquipmentUnit  # TODO seam: equipment (waiting on Sean)
+from app.models.equipment_units import EquipmentUnit
 from app.models.timetable_sessions import TimetableSession
 from app.modules.bookings.eligibility import BookingContext, week_bounds
 from app.shared.constants import NO_SHOW_PENALTY_DAYS, NO_SHOW_PENALTY_LIMIT
