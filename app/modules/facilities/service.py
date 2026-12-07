@@ -1,8 +1,8 @@
 """Equipment units and the fault workflow: reported, then confirmed or dismissed, then resolved.
 
-The service never touches bookings. Confirming a fault takes the unit out of service and
-leaves the transaction open, so the caller can move or cancel the unit's future slots
-(bookings module) and commit both together.
+The service never touches bookings. Every change ends with ``BaseService.save``. Confirming a
+fault is followed by moving or cancelling the unit's future slots, which depends on it, so the
+caller passes ``commit=False`` here and the outage handler commits both together.
 """
 
 from datetime import datetime
@@ -17,6 +17,7 @@ from app.core.exceptions import AppError
 from app.models.facilities import EquipmentFault, EquipmentUnit, FaultStatus
 from app.shared.helpers import utc_now
 from app.shared.pagination import PageMeta, PageParams, PageResult
+from shared.base_service import BaseService
 
 
 def normalise_equipment_type(value: str) -> str:
@@ -24,9 +25,15 @@ def normalise_equipment_type(value: str) -> str:
     return "_".join(value.strip().lower().split())
 
 
-class FacilitiesService:
+class FacilitiesService(BaseService):
     async def register_unit(
-        self, session: AsyncSession, name: str, equipment_type: str, zone: str
+        self,
+        session: AsyncSession,
+        name: str,
+        equipment_type: str,
+        zone: str,
+        *,
+        commit: bool = True,
     ) -> EquipmentUnit:
         name = name.strip()
         taken = await session.scalar(
@@ -39,7 +46,7 @@ class FacilitiesService:
         )
         session.add(unit)
         try:
-            await session.flush()
+            await self.save(session, commit=commit)
         except IntegrityError as error:
             # Another request registered the same name between the check and the insert.
             raise AppError(f"a unit called {name!r} already exists", HTTPStatus.CONFLICT) from error
@@ -78,7 +85,13 @@ class FacilitiesService:
         return unit
 
     async def report_fault(
-        self, session: AsyncSession, unit_id: int, reporter_id: UUID, description: str
+        self,
+        session: AsyncSession,
+        unit_id: int,
+        reporter_id: UUID,
+        description: str,
+        *,
+        commit: bool = True,
     ) -> EquipmentFault:
         await self.get_unit(session, unit_id)
         fault = EquipmentFault(
@@ -88,7 +101,7 @@ class FacilitiesService:
             status=FaultStatus.REPORTED,
         )
         session.add(fault)
-        await session.flush()
+        await self.save(session, commit=commit)
         return fault
 
     async def list_faults(
@@ -118,9 +131,17 @@ class FacilitiesService:
         )
 
     async def confirm_fault(
-        self, session: AsyncSession, fault_id: int, staff_id: UUID, now: datetime | None = None
+        self,
+        session: AsyncSession,
+        fault_id: int,
+        staff_id: UUID,
+        now: datetime | None = None,
+        *,
+        commit: bool = True,
     ) -> tuple[EquipmentFault, EquipmentUnit]:
-        """Confirm a reported fault and take its unit out of service. Does not commit.
+        """Confirm a reported fault and take its unit out of service.
+
+        Pass ``commit=False`` when the unit's slots are handled next in the same transaction.
 
         Every unit of the same type is locked first, in id order, so two faults confirmed
         at once cannot move slots onto the same unit or deadlock on each other.
@@ -138,21 +159,21 @@ class FacilitiesService:
         fault.reviewed_by_id = staff_id
         fault.reviewed_at = now or utc_now()
         unit.in_service = False
-        await session.flush()
+        await self.save(session, commit=commit)
         return fault, unit
 
     async def dismiss_fault(
-        self, session: AsyncSession, fault_id: int, staff_id: UUID
+        self, session: AsyncSession, fault_id: int, staff_id: UUID, *, commit: bool = True
     ) -> EquipmentFault:
         fault = await self._locked_fault(session, fault_id, FaultStatus.REPORTED)
         fault.status = FaultStatus.DISMISSED
         fault.reviewed_by_id = staff_id
         fault.reviewed_at = utc_now()
-        await session.flush()
+        await self.save(session, commit=commit)
         return fault
 
     async def resolve_fault(
-        self, session: AsyncSession, fault_id: int, staff_id: UUID
+        self, session: AsyncSession, fault_id: int, staff_id: UUID, *, commit: bool = True
     ) -> EquipmentFault:
         """Mark a confirmed fault repaired; the unit returns once it has no other open fault."""
         fault = await self._locked_fault(session, fault_id, FaultStatus.CONFIRMED)
@@ -171,7 +192,7 @@ class FacilitiesService:
         )
         if not still_faulty:
             unit.in_service = True
-        await session.flush()
+        await self.save(session, commit=commit)
         return fault
 
     async def _locked_fault(

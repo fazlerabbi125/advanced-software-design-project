@@ -188,6 +188,7 @@ dependencies = [
     { name = "alembic" },
     { name = "apscheduler" },
     { name = "asyncpg" },
+    { name = "bfs-shared" },
     { name = "fastapi", extra = ["standard"] },
     { name = "opencv-python-headless" },
     { name = "pwdlib", extra = ["argon2"] },
@@ -210,6 +211,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.20.0" },
     { name = "apscheduler", specifier = ">=3.11,<4" },
     { name = "asyncpg", specifier = ">=0.32.0" },
+    { name = "bfs-shared", editable = "shared" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.143.0" },
     { name = "opencv-python-headless", specifier = ">=5.0.0.93" },
     { name = "pwdlib", extras = ["argon2"], specifier = ">=0.3.0" },
@@ -220,6 +222,32 @@ requires-dist = [
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.4" },
     { name = "stripe", extras = ["async"], specifier = ">=16.0.0,<17.0.0" },
     { name = "uvicorn", specifier = ">=0.54.0" },
+]
+
+[package.metadata.requires-dev]
+dev = [{ name = "ruff", specifier = ">=0.17.0" }]
+
+[[package]]
+name = "bfs-shared"
+version = "0.1.0"
+source = { editable = "shared" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "pydantic-settings" },
+    { name = "pyjwt" },
+    { name = "redis" },
+    { name = "sqlalchemy", extra = ["asyncio"] },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.143.0" },
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "pydantic-settings", specifier = ">=2.15.0" },
+    { name = "pyjwt", specifier = ">=2.10.1" },
+    { name = "redis", specifier = ">=6.4.0" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.4" },
 ]
 
 [package.metadata.requires-dev]

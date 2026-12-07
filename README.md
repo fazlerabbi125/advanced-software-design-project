@@ -2,7 +2,9 @@
 
 BFS Gym is a gym membership and facility-access management API. The gym offers a gym floor, swimming pool, fitness classes, personal training sessions, and VIP wellness rooms (sauna, massage, and cold plunge).
 
-This repository is a proof-of-concept monolithic REST API. It demonstrates object-oriented analysis and design, domain business rules, architectural patterns, and automated testing. It is not a complete production gym-management system.
+This repository is a proof-of-concept monolithic REST API for Phase-1. It demonstrates object-oriented analysis and design, domain business rules, architectural patterns, and automated testing. It is not a complete production gym-management system.
+
+Phase-2 requires conversion to microservice architecture based on a specific approach and evaluated using relevant software metrics.
 
 ## Gym Background
 

@@ -4,12 +4,87 @@ on:
   push:
     branches: ["**"]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, part2/msa]
 
 jobs:
-  lint:
-    name: Lint
+  # One job per microservice (and the shared package), each in its own folder with its own
+  # uv project, so a service is linted, migrated and tested on its own.
+  service:
+    name: ${{ matrix.project }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: shared
+            migrate: false
+            test: true
+          - project: services/identity
+            migrate: true
+            test: true
+          - project: services/membership
+            migrate: true
+            test: true
+          - project: services/notification
+            migrate: true
+            test: true
+          # Owners enable migrations and tests once their modules are wired in.
+          - project: services/booking
+            migrate: false
+            test: false
+          - project: services/access
+            migrate: false
+            test: false
+          - project: services/equipment
+            migrate: false
+            test: false
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    services:
+      postgres:
+        image: postgres:18.6-alpine3.24
+        env:
+          POSTGRES_DB: bfs_ci
+          POSTGRES_USER: bfs_gym
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U bfs_gym -d bfs_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:8.10.2-alpine3.23
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # Test-only settings; nothing here is a real secret. Each service migrates into the
+      # bfs_ci database (one service per job, so they never share it).
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: bfs_ci
+      POSTGRES_USER: bfs_gym
+      POSTGRES_PASSWORD: ci-only-password
+      CACHE_REDIS_URL: redis://127.0.0.1:6379/0
+      JWT_ACCESS_SECRET_KEY: ci-access-secret-0123456789abcdef0123456789
+      JWT_REFRESH_SECRET_KEY: ci-refresh-secret-0123456789abcdef012345678
+      JWT_ISSUER: bfs-gym-api
+      JWT_AUDIENCE: bfs-gym-clients
+      INTERNAL_SERVICE_TOKEN: ci-internal-token
+      UPLOAD_ROOT: /tmp/bfs-gym-uploads
+      STRIPE_SECRET_KEY: sk_test_ci_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_ci_placeholder
+      STRIPE_SUCCESS_URL: https://example.test/checkout/success
+      STRIPE_CANCEL_URL: https://example.test/checkout/cancel
+      BFS_TEST_DATABASE_URL: postgresql+asyncpg://bfs_gym:ci-only-password@127.0.0.1:5432/bfs_ci
+      BFS_TEST_REDIS_URL: redis://127.0.0.1:6379/15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -21,68 +96,24 @@ jobs:
           enable-cache: true
 
       - name: Install dependencies
-        run: uv sync --all-groups
+        run: uv sync --locked --all-groups
 
-      - name: Run Ruff Lint (major errors only)
-        # Fails only on major code errors (syntax errors, undefined variables, logic bugs).
-        # Ignores minor issues like unused imports (F401), unused variables (F841),
-        # import ordering (I), pyupgrade suggestions (UP), and formatting/whitespace (E, W).
-        run: uv run ruff check . --ignore F401,F841,I,UP,E,W
+      - name: Ruff lint and format check
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
 
-  test:
-    name: Tests
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18.6-alpine3.24
-        env:
-          POSTGRES_DB: bfs_gym_test
-          POSTGRES_USER: bfs_gym
-          POSTGRES_PASSWORD: ci-only-password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U bfs_gym -d bfs_gym_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      # Test-only settings; nothing here is a real secret.
-      POSTGRES_HOST: 127.0.0.1
-      POSTGRES_PORT: "5432"
-      POSTGRES_DB: bfs_gym_test
-      POSTGRES_USER: bfs_gym
-      POSTGRES_PASSWORD: ci-only-password
-      CACHE_REDIS_URL: redis://127.0.0.1:6379/0
-      JWT_ACCESS_SECRET_KEY: ci-access-secret-0123456789abcdef0123456789
-      JWT_REFRESH_SECRET_KEY: ci-refresh-secret-0123456789abcdef012345678
-      JWT_ISSUER: bfs-gym-api
-      JWT_AUDIENCE: bfs-gym-clients
-      UPLOAD_ROOT: /tmp/bfs-gym-uploads
-      STRIPE_SECRET_KEY: sk_test_ci_placeholder
-      STRIPE_WEBHOOK_SECRET: whsec_ci_placeholder
-      STRIPE_SUCCESS_URL: https://example.test/checkout/success
-      STRIPE_CANCEL_URL: https://example.test/checkout/cancel
-      # The database tests create and drop their own schema in this throwaway database.
-      BFS_TEST_DATABASE_URL: postgresql+asyncpg://bfs_gym:ci-only-password@127.0.0.1:5432/bfs_gym_test
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v10.0.1
-        with:
-          enable-cache: true
-
-      - name: Install dependencies
-        run: uv sync --all-groups
-
-      - name: Apply migrations
-        # Proves the migration chain runs from an empty database.
+      - name: Apply migrations to an empty database
+        if: matrix.migrate
         run: uv run alembic upgrade head
 
-      - name: Run unit and database tests
-        run: uv run python -m unittest discover -s tests -v
+      - name: Check models match the migrations
+        if: matrix.migrate
+        run: uv run alembic check
+
+      - name: Run tests
+        if: matrix.test
+        run: uv run python -m unittest discover -s tests -t . -v
 
   metrics:
     name: Software metrics
@@ -94,12 +125,12 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v10.0.1
 
-      - name: Cyclomatic complexity (functions rated C or worse)
-        # Report only; used to pick refactoring targets. -nc lists ranks C to F.
-        run: uvx radon cc app -s -nc --total-average
-
-      - name: Maintainability index per file
-        run: uvx radon mi app -s
-
-      - name: Raw size metrics
-        run: uvx radon raw app -s
+      - name: Per-service complexity, maintainability and size
+        # Report only; the numbers feed the MicroValid / metrics section of the report.
+        run: |
+          for path in shared/shared services/*/app; do
+            echo "== $path"
+            uvx radon cc "$path" -s -nc --total-average
+            uvx radon mi "$path" -s
+            uvx radon raw "$path" -s | tail -n 12
+          done
