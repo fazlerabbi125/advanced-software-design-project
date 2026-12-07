@@ -2,16 +2,13 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from uuid import UUID
 
 import sqlalchemy as sa
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, TimestampMixin, enum_values
-
-if TYPE_CHECKING:
-    from app.models.auth import User
 
 
 class NotificationType(StrEnum):
@@ -29,9 +26,12 @@ class Notification(Base, IdMixin, TimestampMixin):
         sa.Index("ix_notifications_user_unread_created", "user_id", "is_read", "created_at"),
     )
 
-    user_id: Mapped[UUID] = mapped_column(
-        sa.Uuid(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
+    # The member's id from the identity service. Not a foreign key: users live in identity's
+    # own database.
+    user_id: Mapped[UUID] = mapped_column(sa.Uuid(as_uuid=True), index=True)
+    # Id of the event this notification came from. Unique, so an event delivered twice by the
+    # stream creates one notification only.
+    source_event_id: Mapped[str] = mapped_column(sa.String(64), unique=True)
     event_type: Mapped[NotificationType] = mapped_column(
         sa.Enum(
             NotificationType,
@@ -39,9 +39,9 @@ class Notification(Base, IdMixin, TimestampMixin):
             native_enum=False,
             create_constraint=True,
             values_callable=enum_values,
+            length=32,  # Part 1 column width; leaves room for new notification types
         )
     )
     payload: Mapped[dict[str, Any]] = mapped_column(sa.JSON)
     is_read: Mapped[bool] = mapped_column(default=False, server_default=sa.false(), index=True)
     read_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
-    user: Mapped[User] = relationship(back_populates="notifications")

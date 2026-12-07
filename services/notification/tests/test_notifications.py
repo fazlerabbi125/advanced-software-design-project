@@ -1,53 +1,31 @@
 import asyncio
 import json
-import os
 import unittest
 from datetime import UTC, datetime
 from inspect import isasyncgenfunction
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 from fastapi.sse import ServerSentEvent
 
 from app.models.notifications import Notification, NotificationType
 from app.modules.notifications.service import (
-    NotificationEvent,
     NotificationFeed,
-    NotificationObserver,
     NotificationPublisher,
 )
-from tests.settings import TEST_ENVIRONMENT
 
 
 def make_notification(*, notification_id: int = 1) -> Notification:
     return Notification(
         id=notification_id,
         user_id=uuid4(),
+        source_event_id=str(uuid4()),
         event_type=NotificationType.BOOKING_CONFIRMED,
         payload={"booking_id": 42},
         is_read=False,
         created_at=datetime(2026, 10, 28, tzinfo=UTC),
         read_at=None,
     )
-
-
-class NotificationObserverTests(unittest.IsolatedAsyncioTestCase):
-    async def test_observer_flushes_a_durable_event_and_returns_it(self) -> None:
-        session = MagicMock()
-        session.flush = AsyncMock()
-        observer = NotificationObserver()
-        event = NotificationEvent(
-            user_id=uuid4(),
-            event_type=NotificationType.BOOKING_CONFIRMED,
-            payload={"booking_id": 42},
-        )
-
-        pending: list[Notification] = []
-        notification = await observer.observe(session, pending, event)
-
-        session.add.assert_called_once_with(notification)
-        session.flush.assert_awaited_once()
-        self.assertEqual(pending, [notification])
 
 
 class NotificationPublisherTests(unittest.IsolatedAsyncioTestCase):
@@ -233,11 +211,10 @@ class NotificationFeedTests(unittest.IsolatedAsyncioTestCase):
 
 class NotificationEndpointTests(unittest.TestCase):
     def test_stream_route_uses_fastapi_sse_generator(self) -> None:
-        with patch.dict(os.environ, TEST_ENVIRONMENT):
-            from fastapi.routing import APIRoute
-            from fastapi.sse import EventSourceResponse
+        from fastapi.routing import APIRoute
+        from fastapi.sse import EventSourceResponse
 
-            from app.modules.notifications.endpoints.v1 import router
+        from app.modules.notifications.endpoints.v1 import router
 
         route = next(
             item

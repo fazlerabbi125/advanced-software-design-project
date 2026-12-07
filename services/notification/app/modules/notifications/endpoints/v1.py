@@ -5,9 +5,9 @@ from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.core.dependencies import DbSessionDep
-from app.modules.auth.dependencies import CurrentUser
 from app.modules.notifications.dependencies import NotificationFeedDep
 from app.modules.notifications.schemas import NotificationResponse
+from shared.auth import CurrentUser
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
@@ -40,13 +40,7 @@ async def mark_notification_read(
 ) -> Any:
     notification = await feed.mark_read(session, current_user.id, notification_id)
     if notification is None:
-        await session.rollback()
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="notification was not found"
         )
-    try:
-        await session.commit()
-    except Exception:
-        await session.rollback()
-        raise
     return notification
