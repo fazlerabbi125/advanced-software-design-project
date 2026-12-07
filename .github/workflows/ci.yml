@@ -36,8 +36,8 @@ jobs:
             migrate: false
             test: false
           - project: services/equipment
-            migrate: false
-            test: false
+            migrate: true
+            test: true
     defaults:
       run:
         working-directory: ${{ matrix.project }}

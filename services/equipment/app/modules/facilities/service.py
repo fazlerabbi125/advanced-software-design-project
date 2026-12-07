@@ -1,8 +1,9 @@
 """Equipment units and the fault workflow: reported, then confirmed or dismissed, then resolved.
 
-The service never touches bookings. Every change ends with ``BaseService.save``. Confirming a
-fault is followed by moving or cancelling the unit's future slots, which depends on it, so the
-caller passes ``commit=False`` here and the outage handler commits both together.
+The service never touches bookings: booking owns them. Every change ends with
+``BaseService.save``. Once a change other services care about has committed, the service
+publishes an event on ``events:equipment`` (see ``app.events``). Booking reacts to
+``FaultConfirmed`` by moving or cancelling the unit's future slots.
 """
 
 from datetime import datetime
@@ -14,6 +15,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppError
+from app.events import EquipmentPublisher
 from app.models.facilities import EquipmentFault, EquipmentUnit, FaultStatus
 from app.shared.helpers import utc_now
 from app.shared.pagination import PageMeta, PageParams, PageResult
@@ -26,6 +28,9 @@ def normalise_equipment_type(value: str) -> str:
 
 
 class FacilitiesService(BaseService):
+    def __init__(self, publisher: EquipmentPublisher) -> None:
+        self.publisher = publisher
+
     async def register_unit(
         self,
         session: AsyncSession,
@@ -50,6 +55,8 @@ class FacilitiesService(BaseService):
         except IntegrityError as error:
             # Another request registered the same name between the check and the insert.
             raise AppError(f"a unit called {name!r} already exists", HTTPStatus.CONFLICT) from error
+        if commit:
+            await self.publisher.unit_registered(unit)
         return unit
 
     async def list_units(
@@ -141,25 +148,21 @@ class FacilitiesService(BaseService):
     ) -> tuple[EquipmentFault, EquipmentUnit]:
         """Confirm a reported fault and take its unit out of service.
 
-        Pass ``commit=False`` when the unit's slots are handled next in the same transaction.
-
-        Every unit of the same type is locked first, in id order, so two faults confirmed
-        at once cannot move slots onto the same unit or deadlock on each other.
+        Only this unit is locked. Moving its slots is booking's job, including locking the
+        other units of the same type, so two faults confirmed at once cannot move slots onto
+        the same unit.
         """
         fault = await self._locked_fault(session, fault_id, FaultStatus.REPORTED)
-        unit = await session.get(EquipmentUnit, fault.unit_id)
-        await session.execute(
-            select(EquipmentUnit.id)
-            .where(EquipmentUnit.equipment_type == unit.equipment_type)
-            .order_by(EquipmentUnit.id)
-            .with_for_update()
+        unit = await session.scalar(
+            select(EquipmentUnit).where(EquipmentUnit.id == fault.unit_id).with_for_update()
         )
-        await session.refresh(unit)
         fault.status = FaultStatus.CONFIRMED
         fault.reviewed_by_id = staff_id
         fault.reviewed_at = now or utc_now()
         unit.in_service = False
         await self.save(session, commit=commit)
+        if commit:
+            await self.publisher.fault_confirmed(fault)
         return fault, unit
 
     async def dismiss_fault(
@@ -190,9 +193,12 @@ class FacilitiesService(BaseService):
                 EquipmentFault.id != fault.id,
             )
         )
-        if not still_faulty:
+        repaired = not still_faulty and not unit.in_service
+        if repaired:
             unit.in_service = True
         await self.save(session, commit=commit)
+        if commit and repaired:
+            await self.publisher.unit_repaired(unit)
         return fault
 
     async def _locked_fault(
