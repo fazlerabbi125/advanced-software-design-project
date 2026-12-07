@@ -1,18 +1,18 @@
-"""Use an explicitly supplied disposable PostgreSQL database, never the app database.
+"""Booking service against a real, disposable PostgreSQL database.
 
 BFS_TEST_DATABASE_URL=postgresql+asyncpg://... uv run python -m unittest discover -s tests -v
-The tests create and drop their own schema within that database.
+Each test creates and drops its own schema in that database (shared.testing).
+Members and their memberships are not rows any more: a member is just an id, and their
+membership is a snapshot held by FakeMemberships (the real service reads it from Redis).
 """
 
 import asyncio
-import os
-import unittest
 from datetime import timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
-from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.exceptions import AppError
 from app.models import (
@@ -21,48 +21,32 @@ from app.models import (
     BookingResourceType,
     BookingStatus,
     TimetableSession,
-    User,
     WaitlistEntry,
 )
 from app.modules.bookings.service import BookingService
-from app.modules.memberships.service import MembershipService
+from shared.testing import DatabaseTestCase
+from tests.fakes import FakeMemberships
 from tests.test_booking_eligibility import NOW, membership
 
 
-@unittest.skipUnless(os.getenv("BFS_TEST_DATABASE_URL"), "set a disposable BFS_TEST_DATABASE_URL")
-class BookingServiceTests(unittest.IsolatedAsyncioTestCase):
+class BookingServiceTests(DatabaseTestCase):
+    metadata = Base.metadata
+
     async def asyncSetUp(self):
-        self.schema = "booking_test_" + uuid4().hex
-        url = os.environ["BFS_TEST_DATABASE_URL"]
-        self.admin = create_async_engine(url)
-        async with self.admin.begin() as connection:
-            await connection.execute(text(f'CREATE SCHEMA "{self.schema}"'))
-        self.engine = create_async_engine(
-            url, connect_args={"server_settings": {"search_path": self.schema}}
-        )
-        async with self.engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
+        await super().asyncSetUp()
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
-        async with self.sessions() as session:
-            user = User(email="member@example.test", password_hash="unused")
-            session.add(user)
-            await session.flush()
-            self.user_id = user.id
-            member = membership(limit=1)
-            member.user_id = user.id
-            member.plan.price_minor = 4500
-            session.add(member)
-            await session.commit()
+        self.memberships = FakeMemberships()
+        self.user_id = self.memberships.add(membership(limit=1))
         self.session_ids = {}
         self.clock = patch("app.modules.bookings.service.utc_now", return_value=NOW)
         self.now = self.clock.start()
 
     async def asyncTearDown(self):
         self.clock.stop()
-        await self.engine.dispose()
-        async with self.admin.begin() as connection:
-            await connection.execute(text(f'DROP SCHEMA "{self.schema}" CASCADE'))
-        await self.admin.dispose()
+        await super().asyncTearDown()
+
+    def service(self):
+        return BookingService(self.memberships)
 
     async def add_session(self, minutes=0, capacity=10):
         async with self.sessions() as session:
@@ -81,10 +65,9 @@ class BookingServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def book(self, session_id, user_id=None):
         async with self.sessions() as session:
-            service = BookingService(MembershipService())
             # The service commits itself, including the waitlist place it keeps when the
             # session is full (it saves, then raises the conflict).
-            return await service.create(session, [], user_id or self.user_id, session_id)
+            return await self.service().create(session, [], user_id or self.user_id, session_id)
 
     async def create(self, minutes=0):
         session_id = self.session_ids.get(minutes)
@@ -93,17 +76,7 @@ class BookingServiceTests(unittest.IsolatedAsyncioTestCase):
         return await self.book(session_id)
 
     async def add_member(self, email):
-        async with self.sessions() as session:
-            user = User(email=email, password_hash="unused")
-            session.add(user)
-            await session.flush()
-            member = membership()
-            member.user_id = user.id
-            member.plan.name = email
-            member.plan.price_minor = 4500
-            session.add(member)
-            await session.commit()
-            return user.id
+        return self.memberships.add(membership())
 
     async def allocated(self, session_id):
         async with self.sessions() as session:
@@ -130,7 +103,7 @@ class BookingServiceTests(unittest.IsolatedAsyncioTestCase):
     async def test_cancelled_slot_can_be_rebooked(self):
         first = await self.create()
         async with self.sessions() as session:
-            await BookingService(MembershipService()).cancel(session, [], self.user_id, first.id)
+            await self.service().cancel(session, [], self.user_id, first.id)
             await session.commit()
         second = await self.create()
         self.assertEqual(first.id, second.id)
@@ -141,16 +114,10 @@ class BookingServiceTests(unittest.IsolatedAsyncioTestCase):
             await self.book(999_999)
 
     async def test_missing_membership_rejected(self):
-        async with self.sessions() as session:
-            user = User(email="other@example.test", password_hash="unused")
-            session.add(user)
-            await session.commit()
-            session_id = await self.add_session()
-            with self.assertRaises(AppError) as raised:
-                await BookingService(MembershipService()).create(session, [], user.id, session_id)
-            self.assertEqual(
-                [item.code for item in raised.exception.failures], ["membership_inactive"]
-            )
+        session_id = await self.add_session()
+        with self.assertRaises(AppError) as raised:
+            await self.book(session_id, uuid4())  # a member with no membership snapshot
+        self.assertEqual([item.code for item in raised.exception.failures], ["membership_inactive"])
 
     async def test_booking_takes_a_place_and_cancelling_gives_it_back(self):
         session_id = await self.add_session()
@@ -158,7 +125,7 @@ class BookingServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(booking.timetable_session_id, session_id)
         self.assertEqual(await self.allocated(session_id), 1)
         async with self.sessions() as session:
-            await BookingService(MembershipService()).cancel(session, [], self.user_id, booking.id)
+            await self.service().cancel(session, [], self.user_id, booking.id)
             await session.commit()
         self.assertEqual(await self.allocated(session_id), 0)
 
@@ -194,20 +161,14 @@ class BookingServiceTests(unittest.IsolatedAsyncioTestCase):
         booking = await self.create()
         self.now.return_value = booking.starts_at  # the class is starting
         async with self.sessions() as session:
-            checked_in = await BookingService(MembershipService()).check_in(
-                session, self.user_id, booking.id
-            )
+            checked_in = await self.service().check_in(session, self.user_id, booking.id)
             await session.commit()
         self.assertEqual(checked_in.status, BookingStatus.CHECKED_IN)
         async with self.sessions() as session:
             with self.assertRaises(AppError):
-                await BookingService(MembershipService()).check_in(
-                    session, self.user_id, booking.id
-                )
+                await self.service().check_in(session, self.user_id, booking.id)
             with self.assertRaises(AppError):
-                await BookingService(MembershipService()).cancel(
-                    session, [], self.user_id, booking.id
-                )
+                await self.service().cancel(session, [], self.user_id, booking.id)
 
     async def test_check_in_refused_outside_the_window(self):
         booking = await self.create()
@@ -219,15 +180,11 @@ class BookingServiceTests(unittest.IsolatedAsyncioTestCase):
         self.now.return_value = booking.starts_at - timedelta(hours=1)
         async with self.sessions() as session:
             with self.assertRaisesRegex(AppError, "check-in opens at"):
-                await BookingService(MembershipService()).check_in(
-                    session, self.user_id, booking.id
-                )
+                await self.service().check_in(session, self.user_id, booking.id)
         self.now.return_value = booking.starts_at + timedelta(minutes=30)
         async with self.sessions() as session:
             with self.assertRaisesRegex(AppError, "check-in has closed"):
-                await BookingService(MembershipService()).check_in(
-                    session, self.user_id, booking.id
-                )
+                await self.service().check_in(session, self.user_id, booking.id)
         async with self.sessions() as session:
             unchanged = await session.get(Booking, booking.id)
             self.assertEqual(unchanged.status, BookingStatus.CONFIRMED)
