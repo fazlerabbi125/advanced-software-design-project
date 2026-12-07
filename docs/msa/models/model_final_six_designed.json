@@ -1,0 +1,246 @@
+{
+ "name": "final_six_designed",
+ "services": [
+  {
+   "name": "identity",
+   "id": "identity",
+   "nanoentities": [
+    "User.email",
+    "User.passwordHash",
+    "User.role",
+    "User.isActive",
+    "RefreshToken.jti",
+    "RefreshToken.familyId",
+    "RefreshToken.expiresAt",
+    "RefreshToken.revokedAt",
+    "MemberProfile.name",
+    "MemberProfile.phone",
+    "MemberProfile.dateOfBirth",
+    "MemberProfile.biometricTemplateId",
+    "MemberProfile.biometricImageKey",
+    "MemberProfile.biometricUploadedAt"
+   ]
+  },
+  {
+   "name": "membership",
+   "id": "membership",
+   "nanoentities": [
+    "MembershipPlan.name",
+    "MembershipPlan.isActive",
+    "MembershipPlan.price",
+    "MembershipPlan.currency",
+    "MembershipPlan.durationDays",
+    "MembershipPlan.bookingWindowDays",
+    "MembershipPlan.weeklyBookingLimit",
+    "PlanEntitlement.entitlement",
+    "Membership.status",
+    "Membership.startsOn",
+    "Membership.endsOn",
+    "Membership.paymentReference",
+    "Membership.stripeSessionId",
+    "Membership.renewedFrom",
+    "StripeEvent.stripeEventId"
+   ]
+  },
+  {
+   "name": "booking",
+   "id": "booking",
+   "nanoentities": [
+    "TimetableSession.resourceName",
+    "TimetableSession.resourceType",
+    "TimetableSession.startsAt",
+    "TimetableSession.endsAt",
+    "TimetableSession.capacity",
+    "TimetableSession.allocatedCount",
+    "TimetableSession.stationCount",
+    "Booking.resourceName",
+    "Booking.resourceType",
+    "Booking.startsAt",
+    "Booking.endsAt",
+    "Booking.status",
+    "WaitlistEntry.status",
+    "WaitlistEntry.offeredAt"
+   ]
+  },
+  {
+   "name": "access",
+   "id": "access",
+   "nanoentities": [
+    "AccessLog.event",
+    "AccessLog.zone",
+    "AccessLog.occurredAt",
+    "AccessLog.source",
+    "AccessLog.staffReason",
+    "DeniedAccessAttempt.zone",
+    "DeniedAccessAttempt.confidence",
+    "DeniedAccessAttempt.reason",
+    "DeniedAccessAttempt.occurredAt",
+    "ZoneOccupancy.zone",
+    "ZoneOccupancy.currentCount",
+    "ZoneOccupancy.vipQueue"
+   ]
+  },
+  {
+   "name": "equipment",
+   "id": "equipment",
+   "nanoentities": [
+    "EquipmentUnit.name",
+    "EquipmentUnit.equipmentType",
+    "EquipmentUnit.zone",
+    "EquipmentUnit.inService",
+    "EquipmentFault.description",
+    "EquipmentFault.status",
+    "EquipmentFault.reviewedAt",
+    "EquipmentFault.resolvedAt"
+   ]
+  },
+  {
+   "name": "notification",
+   "id": "notification",
+   "nanoentities": [
+    "Notification.eventType",
+    "Notification.payload",
+    "Notification.isRead",
+    "Notification.readAt"
+   ]
+  }
+ ],
+ "relations": [
+  {
+   "serviceA": "identity",
+   "serviceB": "access",
+   "direction": "OUTGOING",
+   "sharedEntities": [
+    "MemberProfile.name",
+    "MemberProfile.phone",
+    "MemberProfile.dateOfBirth",
+    "MemberProfile.biometricTemplateId",
+    "MemberProfile.biometricImageKey",
+    "MemberProfile.biometricUploadedAt"
+   ]
+  },
+  {
+   "serviceA": "membership",
+   "serviceB": "booking",
+   "direction": "OUTGOING",
+   "sharedEntities": [
+    "Membership.status",
+    "Membership.startsOn",
+    "Membership.endsOn",
+    "Membership.paymentReference",
+    "Membership.stripeSessionId",
+    "Membership.renewedFrom",
+    "MembershipPlan.name",
+    "MembershipPlan.isActive",
+    "MembershipPlan.price",
+    "MembershipPlan.currency",
+    "MembershipPlan.durationDays",
+    "MembershipPlan.bookingWindowDays",
+    "MembershipPlan.weeklyBookingLimit",
+    "PlanEntitlement.entitlement"
+   ]
+  },
+  {
+   "serviceA": "membership",
+   "serviceB": "access",
+   "direction": "OUTGOING",
+   "sharedEntities": [
+    "Membership.status",
+    "Membership.startsOn",
+    "Membership.endsOn",
+    "Membership.paymentReference",
+    "Membership.stripeSessionId",
+    "Membership.renewedFrom",
+    "PlanEntitlement.entitlement"
+   ]
+  },
+  {
+   "serviceA": "membership",
+   "serviceB": "notification",
+   "direction": "OUTGOING",
+   "sharedEntities": [
+    "Membership.status",
+    "Membership.startsOn",
+    "Membership.endsOn",
+    "Membership.paymentReference",
+    "Membership.stripeSessionId",
+    "Membership.renewedFrom"
+   ]
+  },
+  {
+   "serviceA": "booking",
+   "serviceB": "access",
+   "direction": "OUTGOING",
+   "sharedEntities": [
+    "Booking.resourceName",
+    "Booking.resourceType",
+    "Booking.startsAt",
+    "Booking.endsAt",
+    "Booking.status"
+   ]
+  },
+  {
+   "serviceA": "booking",
+   "serviceB": "notification",
+   "direction": "OUTGOING",
+   "sharedEntities": [
+    "Booking.resourceName",
+    "Booking.resourceType",
+    "Booking.startsAt",
+    "Booking.endsAt",
+    "Booking.status",
+    "WaitlistEntry.status",
+    "WaitlistEntry.offeredAt"
+   ]
+  },
+  {
+   "serviceA": "equipment",
+   "serviceB": "booking",
+   "direction": "OUTGOING",
+   "sharedEntities": [
+    "EquipmentUnit.name",
+    "EquipmentUnit.equipmentType",
+    "EquipmentUnit.zone",
+    "EquipmentUnit.inService",
+    "EquipmentFault.description",
+    "EquipmentFault.status",
+    "EquipmentFault.reviewedAt",
+    "EquipmentFault.resolvedAt"
+   ]
+  }
+ ],
+ "useCaseResponsibility": {
+  "identity": [
+   "Register and log in",
+   "Enrol biometric profile"
+  ],
+  "membership": [
+   "Configure plans and entitlements",
+   "Purchase membership",
+   "Confirm payment (Stripe webhook)",
+   "Renew membership",
+   "Cancel membership"
+  ],
+  "booking": [
+   "Manage timetable and resources",
+   "View timetable and occupancy",
+   "Book session",
+   "Cancel booking",
+   "Join waitlist",
+   "Offer and accept waitlist place",
+   "Record no-shows and expire offers"
+  ],
+  "access": [
+   "Check in by biometric scan",
+   "Manual check-in",
+   "Check out"
+  ],
+  "equipment": [
+   "Report equipment fault",
+   "Review fault and reallocate bookings"
+  ],
+  "notification": [
+   "Read notifications"
+  ]
+ }
+}

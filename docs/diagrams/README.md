@@ -19,6 +19,7 @@ final code on `main` (4 November 2026).
 | `09-design-package` | 10.1 | PlantUML | Design-time package diagram |
 | `10-component` | 10.2 | PlantUML | Component diagram |
 | `11-deployment` | 10.3 | PlantUML | Deployment diagram |
+| `12-msa-architecture` | Part 2, 3.1 | PlantUML (Graphviz) | Part 2 microservices: gateway, six services, Redis snapshots and streams, a database per service |
 
 ## Rendering
 

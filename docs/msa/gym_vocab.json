@@ -1,0 +1,218 @@
+{
+ "name": "Thing",
+ "children": [
+  {
+   "name": "Person",
+   "children": [
+    {
+     "name": "Account",
+     "children": [
+      {
+       "name": "Credential",
+       "children": []
+      },
+      {
+       "name": "Token",
+       "children": []
+      }
+     ]
+    },
+    {
+     "name": "Member",
+     "children": [
+      {
+       "name": "Profile",
+       "children": []
+      },
+      {
+       "name": "Biometric",
+       "children": [
+        {
+         "name": "Face",
+         "children": []
+        },
+        {
+         "name": "Photo",
+         "children": []
+        },
+        {
+         "name": "Image",
+         "children": []
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Product",
+   "children": [
+    {
+     "name": "Membership",
+     "children": [
+      {
+       "name": "Plan",
+       "children": []
+      },
+      {
+       "name": "Subscription",
+       "children": []
+      },
+      {
+       "name": "Renewal",
+       "children": []
+      }
+     ]
+    },
+    {
+     "name": "Payment",
+     "children": [
+      {
+       "name": "Checkout",
+       "children": []
+      },
+      {
+       "name": "Invoice",
+       "children": []
+      },
+      {
+       "name": "Stripe",
+       "children": []
+      },
+      {
+       "name": "Webhook",
+       "children": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Event",
+   "children": [
+    {
+     "name": "Schedule",
+     "children": [
+      {
+       "name": "Session",
+       "children": []
+      },
+      {
+       "name": "Class",
+       "children": []
+      },
+      {
+       "name": "Slot",
+       "children": []
+      },
+      {
+       "name": "Timetable",
+       "children": []
+      }
+     ]
+    },
+    {
+     "name": "Reservation",
+     "children": [
+      {
+       "name": "Booking",
+       "children": []
+      },
+      {
+       "name": "Waitlist",
+       "children": []
+      },
+      {
+       "name": "Offer",
+       "children": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Place",
+   "children": [
+    {
+     "name": "Facility",
+     "children": [
+      {
+       "name": "Zone",
+       "children": []
+      },
+      {
+       "name": "Occupancy",
+       "children": []
+      },
+      {
+       "name": "Entrance",
+       "children": []
+      }
+     ]
+    },
+    {
+     "name": "Equipment",
+     "children": [
+      {
+       "name": "Unit",
+       "children": []
+      },
+      {
+       "name": "Fault",
+       "children": []
+      },
+      {
+       "name": "Machine",
+       "children": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Visit",
+   "children": [
+    {
+     "name": "Access",
+     "children": [
+      {
+       "name": "Entry",
+       "children": []
+      },
+      {
+       "name": "Exit",
+       "children": []
+      },
+      {
+       "name": "Scan",
+       "children": []
+      },
+      {
+       "name": "Device",
+       "children": []
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Message",
+   "children": [
+    {
+     "name": "Notification",
+     "children": [
+      {
+       "name": "Alert",
+       "children": []
+      },
+      {
+       "name": "Stream",
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
