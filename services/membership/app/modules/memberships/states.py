@@ -18,8 +18,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from http import HTTPStatus
 
-from app.core.exceptions import AppError
 from app.models.memberships import Membership, MembershipStatus
+from shared.exceptions import AppError
 
 
 @dataclass(frozen=True, slots=True)

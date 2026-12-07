@@ -10,12 +10,18 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.core.config import Settings, get_settings
 from app.core.dependencies import DbSessionDep
-from app.modules.notifications.dependencies import NotificationPublisherDep
 from app.modules.payments.dependencies import StripeWebhookServiceDep
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/payments", tags=["payments"])
+
+
+def _field(stripe_object: Any, name: str) -> Any:
+    try:
+        return stripe_object[name]
+    except KeyError:
+        return None
 
 
 @router.post(
@@ -27,7 +33,6 @@ async def stripe_webhook(
     request: Request,
     session: DbSessionDep,
     service: StripeWebhookServiceDep,
-    publisher: NotificationPublisherDep,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, str]:
     # Stripe signs these exact bytes; verification must happen before parsing.
@@ -49,7 +54,8 @@ async def stripe_webhook(
     event_type = event["type"]
     if event_type == "checkout.session.completed":
         checkout = event["data"]["object"]
-        if checkout.get("payment_status") != "paid":
+        # Item access, not .get(): Stripe SDK 16.1+ objects no longer behave like dicts.
+        if _field(checkout, "payment_status") != "paid":
             logger.info("Ignored unpaid Stripe Checkout event: event_id=%s", event["id"])
             return {"status": "ignored"}
         payment_succeeded = True
@@ -67,20 +73,14 @@ async def stripe_webhook(
         )
         return {"status": "ignored"}
 
-    pending_notifications: list = []
-    try:
-        outcome = await service.process_checkout(
-            session,
-            pending_notifications,
-            stripe_event_id=str(event["id"]),
-            stripe_session_id=str(checkout["id"]),
-            payment_succeeded=payment_succeeded,
-        )
-        await session.commit()
-        await publisher.publish_many(pending_notifications)
-    except Exception:
-        await session.rollback()
-        raise
+    # The service commits the whole outcome and then publishes the event; the request's
+    # session dependency rolls back if anything fails.
+    outcome = await service.process_checkout(
+        session,
+        stripe_event_id=str(event["id"]),
+        stripe_session_id=str(checkout["id"]),
+        payment_succeeded=payment_succeeded,
+    )
     logger.info(
         "Processed verified Stripe Checkout event: event_id=%s outcome=%s",
         event["id"],

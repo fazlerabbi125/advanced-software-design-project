@@ -1,21 +1,21 @@
-import os
 import unittest
-from unittest.mock import ANY, AsyncMock, patch
+from unittest.mock import ANY, AsyncMock
 from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.core.exceptions import AppError
-from app.models.auth import User, UserRole
 from app.models.memberships import MembershipEntitlement, MembershipPlan, PlanEntitlement
+from app.modules.memberships.dependencies import get_membership_service
+from app.modules.memberships.endpoints.v1 import router
 from app.shared.constants import (
     MAX_BOOKING_WINDOW_DAYS,
     MAX_PLAN_DURATION_DAYS,
     MAX_PLAN_PRICE_MINOR,
     MAX_WEEKLY_BOOKING_LIMIT,
 )
-from tests.settings import TEST_ENVIRONMENT
+from shared.auth import Caller, UserRole, get_current_caller
+from shared.exceptions import AppError
 
 # Values that would break booking or purchase (date overflow) or make an unsellable plan.
 INVALID_CHANGES = (
@@ -64,18 +64,13 @@ def stored_plan(**fields):
 
 class PlanManagementApiTests(unittest.TestCase):
     def setUp(self):
-        # Import the router with test-only settings; overridden dependencies never connect.
-        with patch.dict(os.environ, TEST_ENVIRONMENT):
-            from app.modules.auth.dependencies import get_current_user
-            from app.modules.memberships.dependencies import get_membership_service
-            from app.modules.memberships.endpoints.v1 import router
         self.service = AsyncMock()
         self.service.create_plan.return_value = stored_plan()
         self.service.update_plan.return_value = stored_plan(weekly_booking_limit=6)
-        self.current_user = User(id=uuid4(), role=UserRole.MANAGER)
+        self.current_user = Caller(id=uuid4(), role=UserRole.MANAGER)
         app = FastAPI()
         app.include_router(router)
-        app.dependency_overrides[get_current_user] = lambda: self.current_user
+        app.dependency_overrides[get_current_caller] = lambda: self.current_user
         app.dependency_overrides[get_membership_service] = lambda: self.service
         self.client = TestClient(app)
 
@@ -103,7 +98,7 @@ class PlanManagementApiTests(unittest.TestCase):
     def test_staff_and_members_cannot_manage_plans(self):
         for role in (UserRole.STAFF, UserRole.MEMBER):
             with self.subTest(role=role):
-                self.current_user = User(id=uuid4(), role=role)
+                self.current_user = Caller(id=uuid4(), role=role)
                 requests = (
                     self.client.post("/memberships/plans", json=NEW_PLAN),
                     self.client.patch("/memberships/plans/4", json={"price_minor": 1}),

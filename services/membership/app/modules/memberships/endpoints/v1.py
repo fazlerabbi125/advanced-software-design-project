@@ -3,9 +3,6 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, status
 
 from app.core.dependencies import DbSessionDep
-from app.core.exceptions import AppError, http_error
-from app.models.auth import UserRole
-from app.modules.auth.dependencies import CurrentUser, require_roles
 from app.modules.memberships.dependencies import MembershipServiceDep
 from app.modules.memberships.schemas import (
     CreatePlanRequest,
@@ -15,8 +12,9 @@ from app.modules.memberships.schemas import (
     PurchaseResponse,
     UpdatePlanRequest,
 )
-from app.modules.notifications.dependencies import NotificationPublisherDep
-from app.shared.pagination import CursorParamsDep, CursorResponse, PageParamsDep, PageResponse
+from shared.auth import CurrentUser, UserRole, require_roles
+from shared.exceptions import AppError, http_error
+from shared.pagination import CursorParamsDep, CursorResponse, PageParamsDep, PageResponse
 
 router = APIRouter(prefix="/memberships", tags=["memberships"])
 
@@ -60,13 +58,8 @@ async def create_plan(
 ) -> Any:
     try:
         plan = await service.create_plan(session, **payload.model_dump())
-        await session.commit()
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
     return plan
 
 
@@ -85,12 +78,7 @@ async def update_plan(
     try:
         plan = await service.update_plan(session, plan_id, entitlements=entitlements, **changes)
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
-    await session.commit()
     return plan
 
 
@@ -105,13 +93,8 @@ async def deactivate_plan(
 ) -> None:
     try:
         await service.deactivate_plan(session, plan_id)
-        await session.commit()
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
 
 
 @router.post(
@@ -129,12 +112,7 @@ async def purchase_membership(
     try:
         result = await service.purchase(session, current_user.id, payload.plan_id)
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
-    await session.commit()
     return result
 
 
@@ -158,20 +136,11 @@ async def cancel_my_membership(
     current_user: CurrentUser,
     session: DbSessionDep,
     service: MembershipServiceDep,
-    publisher: NotificationPublisherDep,
 ) -> Any:
     try:
-        pending_notifications: list = []
-        membership = await service.cancel(session, pending_notifications, current_user.id)
+        return await service.cancel(session, current_user.id)
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
-    await session.commit()
-    await publisher.publish_many(pending_notifications)
-    return membership
 
 
 @router.post(
@@ -187,10 +156,5 @@ async def renew_my_membership(
     try:
         result = await service.renew(session, current_user.id)
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
-    await session.commit()
     return result

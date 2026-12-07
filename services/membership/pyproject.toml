@@ -1,0 +1,27 @@
+[project]
+name = "bfs-membership-service"
+version = "0.1.0"
+description = "Membership plans, purchases, renewals and Stripe payments"
+requires-python = ">=3.13.11"
+dependencies = [
+    "bfs-shared",
+    "alembic>=1.20.0",
+    "asyncpg>=0.32.0",
+    "fastapi[standard]>=0.143.0",
+    "pydantic-settings>=2.15.0",
+    "redis>=6.4.0",
+    "sqlalchemy[asyncio]>=2.1.4",
+    "uvicorn>=0.54.0",
+    "stripe[async]>=16.0.0,<17.0.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+bfs-shared = { path = "../../shared", editable = true }
