@@ -35,9 +35,10 @@ def fake_db(bookings=(), no_shows=0):
 
 
 def fake_memberships(member):
-    service = MagicMock()
-    service.booking_membership = AsyncMock(return_value=member)
-    return service
+    """Stands in for MembershipReader, which reads membership's Redis snapshot."""
+    reader = MagicMock()
+    reader.current = AsyncMock(return_value=member)
+    return reader
 
 
 class BookingContextBuilderTests(unittest.IsolatedAsyncioTestCase):
@@ -52,7 +53,16 @@ class BookingContextBuilderTests(unittest.IsolatedAsyncioTestCase):
         slot = timetable_session(resource_type=BookingResourceType.POOL)
         member = membership()
         earlier = booking(NOW + timedelta(hours=2))
-        context = await self.build(fake_db(bookings=[earlier]), member, slot)
+        reader = fake_memberships(member)
+        builder = BookingContextBuilder(
+            fake_db(bookings=[earlier]), user_id=member.user_id, now=NOW
+        )
+        builder.with_session(slot)
+        await builder.with_membership(reader)
+        await builder.with_weekly_bookings()
+        await builder.with_no_show_penalties()
+        context = builder.build()
+        reader.current.assert_awaited_once_with(member.user_id)
         self.assertEqual(context.now, NOW)
         self.assertEqual(context.starts_at, slot.starts_at)
         self.assertEqual(context.resource_type, BookingResourceType.POOL)

@@ -10,14 +10,29 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from enum import StrEnum
 
 from app.models.bookings import Booking, BookingResourceType, BookingStatus
-from app.models.memberships import Membership, MembershipEntitlement, MembershipStatus
 from app.shared.constants import (
     MAX_EQUIPMENT_SLOTS_PER_TYPE_PER_DAY,
     NO_SHOW_PENALTY_DAYS,
     NO_SHOW_PENALTY_LIMIT,
 )
+from shared.snapshots import MembershipSnapshot
+
+
+class MembershipEntitlement(StrEnum):
+    """Entitlement names exactly as the membership service writes them in its snapshot.
+
+    Booking keeps its own copy of the few names it checks instead of importing
+    membership's model, so the two services share only these string values.
+    """
+
+    GYM_FLOOR_ACCESS = "gym_floor_access"
+    CLASS_BOOKING = "class_booking"
+    POOL_BOOKING = "pool_booking"
+    PERSONAL_TRAINING = "personal_training"
+
 
 REQUIRED_ENTITLEMENTS = {
     BookingResourceType.CLASS: MembershipEntitlement.CLASS_BOOKING,
@@ -39,7 +54,7 @@ class BookingContext:
     now: datetime
     starts_at: datetime
     resource_type: BookingResourceType
-    membership: Membership | None
+    membership: MembershipSnapshot | None
     bookings: Sequence[Booking]
     has_unresolved_no_shows: bool = False
     # Equipment slots only: how many slots of this equipment type the member already
@@ -82,9 +97,8 @@ class ActiveMembershipRule(EligibilityRule):
         membership = context.membership
         if (
             membership is None
-            or membership.status != MembershipStatus.ACTIVE
-            or not membership.starts_on <= context.now.date() <= membership.ends_on
-            or not membership.starts_on <= context.starts_at.date() <= membership.ends_on
+            or not membership.is_active_on(context.now.date())
+            or not membership.is_active_on(context.starts_at.date())
         ):
             return EligibilityFailure(
                 "membership_inactive", "an active membership covering the session is required"
@@ -96,7 +110,8 @@ class EntitlementRule(EligibilityRule):
     def check(self, context: BookingContext) -> EligibilityFailure | None:
         if context.membership is None:
             return None  # No plan to evaluate; ActiveMembershipRule reports the missing membership.
-        entitlements = {entry.entitlement for entry in context.membership.plan.entitlements}
+        plan = context.membership.plan
+        entitlements = plan.entitlements if plan is not None else frozenset()
         if REQUIRED_ENTITLEMENTS[context.resource_type] not in entitlements:
             return EligibilityFailure(
                 "plan_entitlement", "your membership plan does not allow this booking type"
@@ -106,7 +121,7 @@ class EntitlementRule(EligibilityRule):
 
 class BookingWindowRule(EligibilityRule):
     def check(self, context: BookingContext) -> EligibilityFailure | None:
-        if context.membership is None:
+        if context.membership is None or context.membership.plan is None:
             return None
         days = context.membership.plan.booking_window_days
         if context.starts_at > context.now + timedelta(days=days):
@@ -116,7 +131,7 @@ class BookingWindowRule(EligibilityRule):
 
 class WeeklyLimitRule(EligibilityRule):
     def check(self, context: BookingContext) -> EligibilityFailure | None:
-        if context.membership is None:
+        if context.membership is None or context.membership.plan is None:
             return None
         start, end = week_bounds(context.starts_at)
         count = sum(

@@ -1,36 +1,38 @@
 import unittest
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from app.models.bookings import Booking, BookingResourceType, BookingStatus
-from app.models.memberships import (
-    Membership,
-    MembershipEntitlement,
-    MembershipPlan,
-    MembershipStatus,
-    PlanEntitlement,
-)
 from app.modules.bookings.eligibility import (
     BookingContext,
     EligibilityFailure,
     EligibilityRule,
+    MembershipEntitlement,
     build_eligibility_chain,
     week_bounds,
 )
+from shared.snapshots import MembershipSnapshot, PlanSnapshot
 
 NOW = datetime(2026, 10, 19, 12, tzinfo=UTC)
 
 
 def membership(window=3, limit=5, entitlements=(MembershipEntitlement.CLASS_BOOKING,)):
-    return Membership(
-        status=MembershipStatus.ACTIVE,
+    """An active membership as the membership service's Redis snapshot describes it."""
+    return MembershipSnapshot(
+        user_id=uuid4(),
+        membership_id=1,
+        plan_id=1,
+        status="active",
         starts_on=NOW.date(),
         ends_on=(NOW + timedelta(days=30)).date(),
-        plan=MembershipPlan(
+        plan=PlanSnapshot(
+            plan_id=1,
             name="Configurable plan",
+            is_active=True,
             booking_window_days=window,
             weekly_booking_limit=limit,
-            entitlements=[PlanEntitlement(entitlement=value) for value in entitlements],
+            entitlements=frozenset(str(value) for value in entitlements),
         ),
     )
 
@@ -71,17 +73,19 @@ class EligibilityTests(unittest.TestCase):
         )
 
     def test_inactive_expired_future_and_cancelled_memberships(self):
-        for status in (MembershipStatus.CANCELLED, MembershipStatus.EXPIRED):
-            member = membership()
-            member.status = status
+        # Snapshots are read-only, so each case is a changed copy (dataclasses.replace).
+        for status in ("cancelled", "expired"):
+            member = replace(membership(), status=status)
             with self.subTest(status=status):
                 self.assertIn("membership_inactive", self.codes(membership=member))
-        member = membership()
-        member.ends_on = NOW.date()
+        member = replace(membership(), ends_on=NOW.date())
         self.assertEqual(self.codes(membership=member), ["membership_inactive"])
-        member = membership()
-        member.starts_on = (NOW + timedelta(days=1)).date()
+        member = replace(membership(), starts_on=(NOW + timedelta(days=1)).date())
         self.assertEqual(self.codes(membership=member), ["membership_inactive"])
+
+    def test_membership_without_a_plan_is_refused(self):
+        member = replace(membership(), plan=None)
+        self.assertEqual(self.codes(membership=member), ["plan_entitlement"])
 
     def test_plan_window_boundaries(self):
         for window in (2, 3, 7):

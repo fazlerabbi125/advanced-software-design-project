@@ -1,34 +1,35 @@
-import os
 import unittest
 from datetime import timedelta
-from unittest.mock import ANY, AsyncMock, patch
+from unittest.mock import ANY, AsyncMock
 from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.core.exceptions import AppError
-from app.models import Booking, BookingStatus, User, WaitlistEntry, WaitlistStatus
+from app.models import Booking, BookingStatus, WaitlistEntry, WaitlistStatus
+from app.modules.bookings.dependencies import get_booking_service, get_event_publisher
 from app.modules.bookings.eligibility import EligibilityFailure
 from app.shared.pagination import CursorMeta, CursorResult
-from tests.settings import TEST_ENVIRONMENT
+from shared.auth import Caller, UserRole, get_current_caller
 from tests.test_booking_eligibility import NOW
 from tests.test_booking_jobs import timetable_session
 
 
 class WaitlistApiTests(unittest.TestCase):
     def setUp(self):
-        # Import the router with test-only settings; overridden dependencies never connect.
-        with patch.dict(os.environ, TEST_ENVIRONMENT):
-            from app.modules.auth.dependencies import get_current_user
-            from app.modules.bookings.dependencies import get_booking_service
-            from app.modules.bookings.endpoints.v1 import router
+        # tests/__init__.py sets test-only settings; overridden dependencies never connect.
+        from app.modules.bookings.endpoints.v1 import router
+
         self.service = AsyncMock()
         app = FastAPI()
         app.include_router(router)
         self.current_user_id = uuid4()
-        app.dependency_overrides[get_current_user] = lambda: User(id=self.current_user_id)
+        app.dependency_overrides[get_current_caller] = lambda: Caller(
+            self.current_user_id, UserRole.MEMBER
+        )
         app.dependency_overrides[get_booking_service] = lambda: self.service
+        app.dependency_overrides[get_event_publisher] = lambda: AsyncMock()
         self.client = TestClient(app)
 
     def test_accepting_an_offer_returns_the_booking(self):

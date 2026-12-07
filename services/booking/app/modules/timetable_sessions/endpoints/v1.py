@@ -4,8 +4,6 @@ from fastapi import APIRouter, Depends, status
 
 from app.core.dependencies import DbSessionDep
 from app.core.exceptions import AppError, http_error
-from app.models.auth import UserRole
-from app.modules.auth.dependencies import CurrentUser, require_roles
 from app.modules.timetable_sessions.dependencies import TimetableServiceDep
 from app.modules.timetable_sessions.schemas import (
     CreateSessionRequest,
@@ -13,6 +11,7 @@ from app.modules.timetable_sessions.schemas import (
     SessionResponse,
 )
 from app.shared.pagination import CursorParamsDep, CursorResponse
+from shared.auth import CurrentUser, UserRole, require_roles
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 

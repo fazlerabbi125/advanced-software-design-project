@@ -4,15 +4,13 @@ The database tests use an explicitly supplied disposable PostgreSQL database:
 BFS_TEST_DATABASE_URL=postgresql+asyncpg://... uv run python -m unittest discover -s tests -v
 """
 
-import os
 import unittest
 from datetime import timedelta
 from http import HTTPStatus
-from unittest.mock import patch
-from uuid import uuid4
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.exceptions import AppError
 from app.models import (
@@ -20,17 +18,15 @@ from app.models import (
     Booking,
     BookingResourceType,
     BookingStatus,
-    Membership,
-    MembershipEntitlement,
-    MembershipStatus,
     TimetableSession,
-    User,
     WaitlistEntry,
     WaitlistStatus,
 )
+from app.modules.bookings.eligibility import MembershipEntitlement
 from app.modules.bookings.jobs import detect_no_shows, expire_waitlist_offers
 from app.modules.bookings.service import BookingService, check_in_deadline, offer_deadline
-from app.modules.memberships.service import MembershipService
+from shared.testing import DatabaseTestCase
+from tests.fakes import FakeMemberships
 from tests.test_booking_eligibility import NOW, membership
 
 CLASS = BookingResourceType.CLASS
@@ -81,29 +77,31 @@ class SchedulerTests(unittest.TestCase):
             self.assertEqual(job.trigger.interval, MINUTE)
 
 
-@unittest.skipUnless(os.getenv("BFS_TEST_DATABASE_URL"), "set a disposable BFS_TEST_DATABASE_URL")
-class BookingJobTests(unittest.IsolatedAsyncioTestCase):
+class BookingJobTests(DatabaseTestCase):
+    metadata = Base.metadata
+
     async def asyncSetUp(self):
-        self.schema = "booking_jobs_test_" + uuid4().hex
-        url = os.environ["BFS_TEST_DATABASE_URL"]
-        self.admin = create_async_engine(url)
-        async with self.admin.begin() as connection:
-            await connection.execute(text(f'CREATE SCHEMA "{self.schema}"'))
-        self.engine = create_async_engine(
-            url, connect_args={"server_settings": {"search_path": self.schema}}
-        )
-        async with self.engine.begin() as connection:
-            await connection.run_sync(Base.metadata.create_all)
+        await super().asyncSetUp()
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
+        self.memberships = FakeMemberships()
         self.clock = patch("app.modules.bookings.service.utc_now", return_value=NOW)
         self.clock.start()
+        # The jobs publish booking events to Redis; record them instead.
+        self.redis = MagicMock()
+        self.redis.xadd = AsyncMock(return_value="1-0")
+        self.redis_patch = patch(
+            "app.modules.bookings.jobs.get_redis_client", return_value=self.redis
+        )
+        self.redis_patch.start()
 
     async def asyncTearDown(self):
+        self.redis_patch.stop()
         self.clock.stop()
-        await self.engine.dispose()
-        async with self.admin.begin() as connection:
-            await connection.execute(text(f'DROP SCHEMA "{self.schema}" CASCADE'))
-        await self.admin.dispose()
+        await super().asyncTearDown()
+
+    def published(self):
+        """The event types the jobs published, in order."""
+        return [call.args[1]["type"] for call in self.redis.xadd.await_args_list]
 
     def at(self, moment):
         self.clock.stop()
@@ -111,17 +109,7 @@ class BookingJobTests(unittest.IsolatedAsyncioTestCase):
         self.clock.start()
 
     async def add_member(self, name, entitlements=(MembershipEntitlement.CLASS_BOOKING,)):
-        async with self.sessions() as session:
-            user = User(email=f"{name}@example.test", password_hash="unused")
-            session.add(user)
-            await session.flush()
-            member = membership(entitlements=entitlements)
-            member.user_id = user.id
-            member.plan.name = name
-            member.plan.price_minor = 4500
-            session.add(member)
-            await session.commit()
-            return user.id
+        return self.memberships.add(membership(entitlements=entitlements))
 
     async def add(self, *rows):
         async with self.sessions() as session:
@@ -131,7 +119,7 @@ class BookingJobTests(unittest.IsolatedAsyncioTestCase):
 
     async def book(self, session_id, user_id):
         async with self.sessions() as session:
-            service = BookingService(MembershipService())
+            service = BookingService(self.memberships)
             # The service commits itself, including the waitlist place it keeps when the
             # session is full (it saves, then raises the conflict).
             return await service.create(session, [], user_id, session_id)
@@ -157,14 +145,14 @@ class BookingJobTests(unittest.IsolatedAsyncioTestCase):
 
     async def cancel_ann(self):
         async with self.sessions() as session:
-            await BookingService(MembershipService()).cancel(
+            await BookingService(self.memberships).cancel(
                 session, [], self.ann, self.ann_booking.id
             )
             await session.commit()
 
     async def accept(self, user_id, entry_id):
         async with self.sessions() as session:
-            service = BookingService(MembershipService())
+            service = BookingService(self.memberships)
             # On an eligibility failure the service saves the expired offer and the offer to
             # the next member before raising.
             return await service.accept_offer(session, [], user_id, entry_id)
@@ -214,6 +202,8 @@ class BookingJobTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(allocated, 1)
         self.assertEqual(statuses[self.ben], WaitlistStatus.EXPIRED)
         self.assertEqual(statuses[self.cat], WaitlistStatus.OFFERED)
+        # Cat is told through a WaitlistOffered event, published after the job committed.
+        self.assertEqual(self.published(), ["WaitlistOffered"])
         # Cat's offer lapses too and nobody is left, so the place is free again.
         self.assertEqual(await self.run_job(expire_waitlist_offers, NOW + 60 * MINUTE), 1)
         self.assertEqual((await self.state(session_id))[0], 0)
@@ -228,12 +218,8 @@ class BookingJobTests(unittest.IsolatedAsyncioTestCase):
     async def test_ineligible_member_loses_the_offer_to_the_next_member(self):
         session_id = await self.full_class_with_waitlist()
         await self.cancel_ann()
-        async with self.sessions() as session:
-            ben_membership = await session.scalar(
-                select(Membership).where(Membership.user_id == self.ben)
-            )
-            ben_membership.status = MembershipStatus.CANCELLED
-            await session.commit()
+        # Membership publishes a new snapshot when Ben's membership is cancelled.
+        self.memberships.change(self.ben, status="cancelled")
         with self.assertRaises(AppError) as raised:
             await self.accept(self.ben, self.ben_entry.id)
         self.assertEqual([item.code for item in raised.exception.failures], ["membership_inactive"])
