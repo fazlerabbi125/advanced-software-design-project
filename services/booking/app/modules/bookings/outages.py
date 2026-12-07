@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.bookings import Booking, BookingStatus, WaitlistEntry, WaitlistStatus
 from app.models.facilities import EquipmentUnit
 from app.models.timetable_sessions import TimetableSession
+from shared.base_service import BaseService
 
 
 @dataclass(frozen=True)
@@ -41,10 +42,19 @@ class OutageOutcome:
     cancelled: list[CancelledBooking] = field(default_factory=list)
 
 
-class UnitOutageHandler:
+# Bookings that still hold a place on a slot: confirmed, or checked in early (check-in opens
+# before the start, so a future slot can already have a checked-in member).
+HOLDING_PLACE = (BookingStatus.CONFIRMED, BookingStatus.CHECKED_IN)
+
+
+class UnitOutageHandler(BaseService):
     async def handle(
-        self, session: AsyncSession, unit: EquipmentUnit, now: datetime
+        self, session: AsyncSession, unit: EquipmentUnit, now: datetime, *, commit: bool = True
     ) -> OutageOutcome:
+        """Move or cancel the future slots of a unit taken out of service.
+
+        Usually the last step after ``FacilitiesService.confirm_fault(commit=False)``, so the
+        fault and its slots are saved together."""
         outcome = OutageOutcome()
         slots = (
             await session.scalars(
@@ -58,6 +68,7 @@ class UnitOutageHandler:
             )
         ).all()
         if not slots:
+            await self.save(session, commit=commit)
             return outcome
         alternatives = (
             await session.scalars(
@@ -76,6 +87,7 @@ class UnitOutageHandler:
                 outcome.moved.append(await self._move(session, slot, unit, target))
             else:
                 outcome.cancelled.extend(await self._cancel(session, slot))
+        await self.save(session, commit=commit)
         return outcome
 
     async def _free_unit(
@@ -107,11 +119,11 @@ class UnitOutageHandler:
             .where(Booking.timetable_session_id == slot.id)
             .values(resource_name=target.name)
         )
-        await session.flush()
+        await self.save(session, commit=False)
         members = await session.scalars(
             select(Booking.user_id).where(
                 Booking.timetable_session_id == slot.id,
-                Booking.status == BookingStatus.CONFIRMED,
+                Booking.status.in_(HOLDING_PLACE),
             )
         )
         return MovedSlot(slot.id, unit.name, target.name, list(members.all()))
@@ -124,11 +136,12 @@ class UnitOutageHandler:
                 select(Booking)
                 .where(
                     Booking.timetable_session_id == slot.id,
-                    Booking.status == BookingStatus.CONFIRMED,
+                    Booking.status.in_(HOLDING_PLACE),
                 )
                 .with_for_update()
             )
         ).all()
+        # Every booking holding a place is cancelled, so the slot really is empty afterwards.
         for booking in bookings:
             booking.status = BookingStatus.CANCELLED
         await session.execute(
@@ -140,5 +153,5 @@ class UnitOutageHandler:
             .values(status=WaitlistStatus.EXPIRED)
         )
         slot.allocated_count = 0
-        await session.flush()
+        await self.save(session, commit=False)
         return [CancelledBooking(item.id, slot.id, item.user_id) for item in bookings]

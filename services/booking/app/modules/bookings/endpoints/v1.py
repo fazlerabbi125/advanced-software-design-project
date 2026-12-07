@@ -48,18 +48,12 @@ async def create_booking(
             session, pending_notifications, current_user.id, payload.timetable_session_id
         )
     except AppError as error:
-        if isinstance(error.errors, dict) and error.errors.get("commit_required"):
-            await session.commit()
-            await publisher.publish_many(pending_notifications)
-        else:
-            await session.rollback()
+        # Only filled when the service saved something before refusing (an offer passed on
+        # to the next member), so publishing here never announces a rolled-back change.
+        await publisher.publish_many(pending_notifications)
         if error.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT:
             raise eligibility_error(error) from error
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
-    await session.commit()
     await publisher.publish_many(pending_notifications)
     return booking
 
@@ -98,18 +92,12 @@ async def accept_waitlist_offer(
             session, pending_notifications, current_user.id, entry_id
         )
     except AppError as error:
-        if isinstance(error.errors, dict) and error.errors.get("commit_required"):
-            await session.commit()
-            await publisher.publish_many(pending_notifications)
-        else:
-            await session.rollback()
+        # Only filled when the service saved something before refusing (an offer passed on
+        # to the next member), so publishing here never announces a rolled-back change.
+        await publisher.publish_many(pending_notifications)
         if error.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT:
             raise eligibility_error(error) from error
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
-    await session.commit()
     await publisher.publish_many(pending_notifications)
     return booking
 
@@ -139,12 +127,7 @@ async def check_in_to_booking(
     try:
         booking = await service.check_in(session, current_user.id, booking_id)
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
-    await session.commit()
     return booking
 
 
@@ -162,11 +145,6 @@ async def cancel_booking(
     try:
         booking = await service.cancel(session, pending_notifications, current_user.id, booking_id)
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
-    await session.commit()
     await publisher.publish_many(pending_notifications)
     return booking

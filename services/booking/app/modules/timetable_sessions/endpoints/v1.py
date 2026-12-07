@@ -31,14 +31,9 @@ async def create_session(
 ) -> Any:
     try:
         timetable_session = await service.create(session, payload)
-        await session.commit()
         return timetable_session
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
 
 
 @router.post(
@@ -55,14 +50,9 @@ async def generate_equipment_slots(
 ) -> Any:
     try:
         slots = await service.generate_equipment_slots(session, payload)
-        await session.commit()
         return slots
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
 
 
 @router.get(

@@ -70,7 +70,8 @@ async def expire_waitlist_offers(db: AsyncSession, now: datetime) -> int:
             entry.status = WaitlistStatus.EXPIRED
         pending_notifications: list = []
         await service.release_places(db, pending_notifications, timetable_session, len(lapsed), now)
-        await db.commit()
+        # One timetable session is one unit of work; save() rolls back if the commit fails.
+        await service.save(db)
         await publisher.publish_many(pending_notifications)
         expired += len(lapsed)
     return expired
@@ -119,7 +120,7 @@ async def detect_no_shows(db: AsyncSession, now: datetime) -> int:
             booking.status = BookingStatus.NO_SHOW
         pending_notifications: list = []
         await service.release_places(db, pending_notifications, timetable_session, len(missed), now)
-        await db.commit()
+        await service.save(db)
         await publisher.publish_many(pending_notifications)
         marked += len(missed)
     return marked

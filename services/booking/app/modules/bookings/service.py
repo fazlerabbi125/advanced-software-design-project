@@ -41,6 +41,7 @@ from app.shared.pagination import (
     CursorResult,
     encode_cursor,
 )
+from shared.base_service import BaseService
 
 
 def offer_deadline(offered_at: datetime, timetable_session: TimetableSession) -> datetime:
@@ -96,7 +97,7 @@ def _same_slot(bookings: Sequence[Booking], timetable_session: TimetableSession)
     return None
 
 
-class BookingService:
+class BookingService(BaseService):
     def __init__(
         self,
         memberships: MembershipService,
@@ -109,6 +110,8 @@ class BookingService:
         pending_notifications: list,
         user_id: UUID,
         timetable_session_id: int,
+        *,
+        commit: bool = True,
     ) -> Booking:
         timetable_session = await self._lock_session(session, timetable_session_id)
         await self._ensure_unit_in_service(session, timetable_session)
@@ -118,16 +121,19 @@ class BookingService:
         # Only eligible members reach the waiting list.
         if timetable_session.is_full:
             position = await self._join_session_waitlist(session, user_id, timetable_session_id)
+            # The waitlist place is kept even though the booking itself is refused.
+            await self.save(session, commit=commit)
             raise AppError(
                 f"this session is full, you are number {position} on the waiting list",
                 HTTPStatus.CONFLICT,
-                {"commit_required": True, "position": position},
+                {"position": position},
             )
         booking = await self._booking_row(session, user_id, timetable_session, context.bookings)
         self._confirm(booking, timetable_session)
         await self._record_booking(
             session, pending_notifications, booking, BookingEvent.CONFIRMED
         )
+        await self.save(session, commit=commit)
         return booking
 
     async def _lock_session(self, session: AsyncSession, session_id: int) -> TimetableSession:
@@ -196,6 +202,9 @@ class BookingService:
             return booking
         if existing.status != BookingStatus.CANCELLED:
             raise AppError("you already have a booking for this session", HTTPStatus.CONFLICT)
+        # The check-in deadline counts from when the booking was made, so a reused row must
+        # count from now. Otherwise a place accepted late is a no-show straight away.
+        existing.created_at = utc_now()
         return existing
 
     @staticmethod
@@ -219,8 +228,9 @@ class BookingService:
     ) -> None:
         """Give back places on a locked session and offer each to the next waiting member.
 
-        The caller commits. An offered place stays allocated, so it is held for that
-        member until they accept it or the offer expires.
+        Always one step of a larger change (a cancellation, an expired offer, a no-show), so
+        it only flushes and the calling method or job commits. An offered place stays
+        allocated, so it is held for that member until they accept it or the offer expires.
         """
         timetable_session.allocated_count = max(timetable_session.allocated_count - count, 0)
         for _ in range(count):
@@ -256,7 +266,7 @@ class BookingService:
         entry.status = WaitlistStatus.OFFERED
         entry.offered_at = now
         timetable_session.allocated_count += 1
-        await session.flush()
+        await self.save(session, commit=False)
         await self._record(
             session,
             pending_notifications,
@@ -273,7 +283,13 @@ class BookingService:
         return entry
 
     async def accept_offer(
-        self, session: AsyncSession, pending_notifications: list, user_id: UUID, entry_id: int
+        self,
+        session: AsyncSession,
+        pending_notifications: list,
+        user_id: UUID,
+        entry_id: int,
+        *,
+        commit: bool = True,
     ) -> Booking:
         """Turn the member's open waitlist offer into a confirmed booking.
 
@@ -291,10 +307,13 @@ class BookingService:
         timetable_session = await self._lock_session(session, session_id)
         entry = await session.scalar(
             select(WaitlistEntry)
-            .where(WaitlistEntry.id == entry_id)
+            .where(WaitlistEntry.id == entry_id, WaitlistEntry.user_id == user_id)
             .with_for_update()
             .execution_options(populate_existing=True)
         )
+        if entry is None:
+            # Removed between the first lookup and the lock (e.g. the member rejoined).
+            raise AppError("waitlist entry was not found", HTTPStatus.NOT_FOUND)
         now = utc_now()
         if (
             entry.status != WaitlistStatus.OFFERED
@@ -307,15 +326,14 @@ class BookingService:
         rules = tuple(rule for rule in DEFAULT_RULES if rule is not FutureSessionRule)
         failures = build_eligibility_chain(rules).handle(context)
         if failures:
+            # Keep the expired offer and the offer to the next member, then report why.
             entry.status = WaitlistStatus.EXPIRED
             await self.release_places(session, pending_notifications, timetable_session, 1, now)
+            await self.save(session, commit=commit)
             raise AppError(
                 "booking eligibility failed",
                 HTTPStatus.UNPROCESSABLE_ENTITY,
-                {
-                    "commit_required": True,
-                    "failures": failures,
-                },
+                {"failures": failures},
             )
 
         booking = await self._booking_row(session, user_id, timetable_session, context.bookings)
@@ -327,6 +345,7 @@ class BookingService:
         await self._record_booking(
             session, pending_notifications, booking, BookingEvent.CONFIRMED
         )
+        await self.save(session, commit=commit)
         return booking
 
     async def list_waitlist_for_user(
@@ -384,18 +403,23 @@ class BookingService:
                 WaitlistEntry.session_id == session_id, WaitlistEntry.user_id == user_id
             )
         )
+        if entry is not None and entry.status == WaitlistStatus.OFFERED:
+            raise AppError(
+                "a place is already being held for you; accept your waitlist offer instead",
+                HTTPStatus.CONFLICT,
+            )
         if entry is not None and entry.status in (WaitlistStatus.EXPIRED, WaitlistStatus.ACCEPTED):
             # A member whose offer lapsed (or whose accepted place was later given up) joins
             # again at the back of the list, with a new entry.
             await session.delete(entry)
-            await session.flush()
+            await self.save(session, commit=False)
             entry = None
         if entry is None:
             entry = WaitlistEntry(
                 session_id=session_id, user_id=user_id, status=WaitlistStatus.WAITING
             )
             session.add(entry)
-            await session.flush()
+            await self.save(session, commit=False)
         position = await session.scalar(
             select(func.count(WaitlistEntry.id)).where(
                 WaitlistEntry.session_id == session_id,
@@ -476,7 +500,13 @@ class BookingService:
         return booking
 
     async def cancel(
-        self, session: AsyncSession, pending_notifications: list, user_id: UUID, booking_id: int
+        self,
+        session: AsyncSession,
+        pending_notifications: list,
+        user_id: UUID,
+        booking_id: int,
+        *,
+        commit: bool = True,
     ) -> Booking:
         timetable_session_id = await session.scalar(
             select(Booking.timetable_session_id).where(
@@ -494,22 +524,31 @@ class BookingService:
         if booking.status != BookingStatus.CONFIRMED:
             message = f"a {booking.status.value} booking cannot be cancelled"
             raise AppError(message, HTTPStatus.CONFLICT)
-        if timetable_session is not None:
-            await self.release_places(
-                session, pending_notifications, timetable_session, 1, utc_now()
+        now = utc_now()
+        if booking.starts_at <= now:
+            # Members cancel before the session starts; afterwards the booking is either
+            # checked in or becomes a no-show (otherwise cancelling late dodges the penalty).
+            raise AppError(
+                "a booking cannot be cancelled once the session has started", HTTPStatus.CONFLICT
             )
+        if timetable_session is not None:
+            await self.release_places(session, pending_notifications, timetable_session, 1, now)
         booking.status = BookingStatus.CANCELLED
         await self._record_booking(
             session, pending_notifications, booking, BookingEvent.CANCELLED
         )
+        await self.save(session, commit=commit)
         return booking
 
-    async def check_in(self, session: AsyncSession, user_id: UUID, booking_id: int) -> Booking:
+    async def check_in(
+        self, session: AsyncSession, user_id: UUID, booking_id: int, *, commit: bool = True
+    ) -> Booking:
         booking = await self._locked_owned_booking(session, user_id, booking_id)
         problem = check_in_problem(booking, utc_now())
         if problem is not None:
             raise AppError(problem, HTTPStatus.CONFLICT)
         booking.status = BookingStatus.CHECKED_IN
+        await self.save(session, commit=commit)
         return booking
 
     async def _record_booking(
@@ -519,7 +558,8 @@ class BookingService:
         booking: Booking,
         event_type: BookingEvent,
     ) -> None:
-        await session.flush()
+        # Flush so booking.id exists for the notification; the calling method commits.
+        await self.save(session, commit=False)
         await self._record(
             session,
             pending_notifications,

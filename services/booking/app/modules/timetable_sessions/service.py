@@ -21,11 +21,12 @@ from app.shared.pagination import (
     CursorResult,
     encode_cursor,
 )
+from shared.base_service import BaseService
 
 
-class TimetableService:
+class TimetableService(BaseService):
     async def create(
-        self, session: AsyncSession, payload: CreateSessionRequest
+        self, session: AsyncSession, payload: CreateSessionRequest, *, commit: bool = True
     ) -> TimetableSession:
         starts_at = payload.starts_at.astimezone(UTC)
         ends_at = payload.ends_at.astimezone(UTC)
@@ -48,11 +49,11 @@ class TimetableService:
             equipment_unit_id=payload.equipment_unit_id,
         )
         session.add(timetable_session)
-        await session.flush()
+        await self.save(session, commit=commit)
         return timetable_session
 
     async def generate_equipment_slots(
-        self, session: AsyncSession, payload: GenerateEquipmentSlotsRequest
+        self, session: AsyncSession, payload: GenerateEquipmentSlotsRequest, *, commit: bool = True
     ) -> list[TimetableSession]:
         unit = await self._locked_unit_in_service(session, payload.equipment_unit_id)
         length = timedelta(minutes=payload.slot_minutes)
@@ -73,7 +74,7 @@ class TimetableService:
                 session.add(slot)
                 created.append(slot)
             starts_at += length
-        await session.flush()
+        await self.save(session, commit=commit)
         return created
 
     async def _locked_unit_in_service(self, session: AsyncSession, unit_id: int) -> EquipmentUnit:

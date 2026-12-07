@@ -182,16 +182,8 @@ class EquipmentFaultTests(unittest.IsolatedAsyncioTestCase):
     async def book(self, slot_id, user_id):
         async with self.sessions() as session:
             service = BookingService(MembershipService())
-            try:
-                booking = await service.create(session, [], user_id, slot_id)
-                await session.commit()
-                return booking
-            except AppError as error:
-                if not error.commit_required:
-                    raise
-                # Joining the waitlist is intentionally persisted before the conflict is returned.
-                await session.commit()
-                raise
+            # Joining the waitlist is saved by the service before the conflict is raised.
+            return await service.create(session, [], user_id, slot_id)
 
     async def report(self, unit_id, text_="The safety catch is bent"):
         async with self.sessions() as session:
