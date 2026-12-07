@@ -1,4 +1,3 @@
-import os
 import unittest
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -8,16 +7,16 @@ from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import tests  # noqa: F401  (sets test-only settings before app modules are imported)
 from app.core.exceptions import AppError
 from app.models.access import AccessEvent, AccessLog, AccessZone, DeniedAccessReason
-from app.models.members import MemberProfile
 from app.modules.access.access_service import CheckInResult
 from app.modules.access.scanner_service import (
     AuthenticatedScanner,
     ScannerCheckInService,
 )
 from app.modules.access.schemas import DeviceCheckInRequest
-from tests.settings import TEST_ENVIRONMENT
+from shared.testing import apply_test_environment
 
 
 class ScannerCheckInServiceTests(unittest.IsolatedAsyncioTestCase):
@@ -29,7 +28,10 @@ class ScannerCheckInServiceTests(unittest.IsolatedAsyncioTestCase):
         self.session.rollback = AsyncMock()
         self.access = MagicMock()
         self.access.check_in = AsyncMock()
-        self.service = ScannerCheckInService(self.access)
+        # Identity's snapshot maps a biometric template to its member.
+        self.identity = MagicMock()
+        self.identity.user_for_template = AsyncMock(return_value=None)
+        self.service = ScannerCheckInService(self.access, self.identity)
         self.scanner = AuthenticatedScanner(AccessZone.VIP_SAUNA, "a" * 64)
         self.template_id = uuid4()
         self.settings = SimpleNamespace(biometric_min_confidence=0.80)
@@ -39,11 +41,7 @@ class ScannerCheckInServiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_known_template_uses_direct_lookup_and_checks_only_its_member(self) -> None:
         user_id = uuid4()
-        self.session.scalar.return_value = MemberProfile(
-            user_id=user_id,
-            name="Member",
-            biometric_template_id=self.template_id,
-        )
+        self.identity.user_for_template.return_value = user_id
         expected = MagicMock(spec=CheckInResult)
         self.access.check_in.return_value = expected
 
@@ -51,22 +49,21 @@ class ScannerCheckInServiceTests(unittest.IsolatedAsyncioTestCase):
             result = await self.service.check_in(self.session, self.payload(), self.scanner)
 
         self.assertIs(result, expected)
-        statement = self.session.scalar.await_args.args[0]
-        self.assertIn("member_profiles.biometric_template_id", str(statement))
+        self.identity.user_for_template.assert_awaited_once_with(self.template_id)
+        self.session.scalar.assert_not_awaited()  # no member_profiles table in access
         self.access.check_in.assert_awaited_once_with(
             self.session, user_id, AccessZone.VIP_SAUNA, source="face_recognition", commit=True
         )
         self.session.add.assert_not_called()
 
     async def test_unknown_template_is_audited_without_enumerating_profiles(self) -> None:
-        self.session.scalar.return_value = None
+        self.identity.user_for_template.return_value = None
 
         with patch("app.modules.access.scanner_service.get_settings", return_value=self.settings):
             with self.assertRaisesRegex(AppError, "unknown biometric template"):
                 await self.service.check_in(self.session, self.payload(), self.scanner)
 
-        statement = self.session.scalar.await_args.args[0]
-        self.assertIn("member_profiles.biometric_template_id", str(statement))
+        self.identity.user_for_template.assert_awaited_once_with(self.template_id)
         self.access.check_in.assert_not_awaited()
         attempt = self.session.add.call_args.args[0]
         self.assertEqual(attempt.reason, DeniedAccessReason.UNKNOWN_TEMPLATE)
@@ -79,14 +76,12 @@ class ScannerCheckInServiceTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaisesRegex(AppError, "confidence is too low"):
                 await self.service.check_in(self.session, self.payload(0.79), self.scanner)
 
-        self.session.scalar.assert_not_awaited()
+        self.identity.user_for_template.assert_not_awaited()
         attempt = self.session.add.call_args.args[0]
         self.assertEqual(attempt.reason, DeniedAccessReason.LOW_CONFIDENCE)
 
     async def test_access_and_capacity_denials_are_audited(self) -> None:
-        self.session.scalar.return_value = MemberProfile(
-            user_id=uuid4(), name="Member", biometric_template_id=self.template_id
-        )
+        self.identity.user_for_template.return_value = uuid4()
         for error, expected_reason, expected_status in (
             (AppError("membership is inactive", 403), DeniedAccessReason.ACCESS_DENIED, 403),
             (AppError("zone is full", 409), DeniedAccessReason.ZONE_FULL, 409),
@@ -104,13 +99,14 @@ class ScannerCheckInServiceTests(unittest.IsolatedAsyncioTestCase):
 
 class DeviceCheckInApiTests(unittest.TestCase):
     def setUp(self) -> None:
-        with patch.dict(os.environ, TEST_ENVIRONMENT):
-            from app.core.database import get_db_session
-            from app.modules.access.dependencies import (
-                get_authenticated_scanner,
-                get_scanner_check_in_service,
-            )
-            from app.modules.access.endpoints.v1 import router
+        # App modules read the service settings when imported: set test-only values first.
+        apply_test_environment()
+        from app.core.database import get_db_session
+        from app.modules.access.dependencies import (
+            get_authenticated_scanner,
+            get_scanner_check_in_service,
+        )
+        from app.modules.access.endpoints.v1 import router
 
         self.session = MagicMock()
         self.session.commit = AsyncMock()

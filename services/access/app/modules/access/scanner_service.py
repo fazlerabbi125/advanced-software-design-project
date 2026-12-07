@@ -3,14 +3,13 @@
 from dataclasses import dataclass
 from http import HTTPStatus
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.models.access import AccessZone, DeniedAccessAttempt, DeniedAccessReason
-from app.models.members import MemberProfile
 from app.modules.access.access_service import AccessService, CheckInResult
+from app.modules.access.readers import IdentityReader
 from app.modules.access.schemas import DeviceCheckInRequest
 from shared.base_service import BaseService
 from shared.helpers import utc_now
@@ -25,8 +24,9 @@ class AuthenticatedScanner:
 class ScannerCheckInService(BaseService):
     """Applies trusted scanner matches without loading every member profile."""
 
-    def __init__(self, access: AccessService) -> None:
+    def __init__(self, access: AccessService, identity: IdentityReader) -> None:
         self.access = access
+        self.identity = identity
 
     async def check_in(
         self,
@@ -43,10 +43,9 @@ class ScannerCheckInService(BaseService):
             await self.save(session, commit=commit)
             raise AppError("biometric confidence is too low", HTTPStatus.FORBIDDEN)
 
-        profile = await session.scalar(
-            select(MemberProfile).where(MemberProfile.biometric_template_id == payload.template_id)
-        )
-        if profile is None:
+        # Identity owns biometric templates; its snapshot maps a template to its member.
+        member_id = await self.identity.user_for_template(payload.template_id)
+        if member_id is None:
             await self._record_denial(
                 session, payload, scanner, DeniedAccessReason.UNKNOWN_TEMPLATE
             )
@@ -55,7 +54,7 @@ class ScannerCheckInService(BaseService):
 
         try:
             return await self.access.check_in(
-                session, profile.user_id, scanner.zone, source="face_recognition", commit=commit
+                session, member_id, scanner.zone, source="face_recognition", commit=commit
             )
         except AppError as error:
             reason = (

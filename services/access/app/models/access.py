@@ -2,16 +2,12 @@ from __future__ import annotations
 
 import enum
 from datetime import datetime
-from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, Uuid
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import DateTime, Enum, String, Uuid
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, TimestampMixin, enum_values
-
-if TYPE_CHECKING:
-    from app.models.auth import User
 
 
 class AccessEvent(enum.StrEnum):
@@ -37,9 +33,9 @@ class DeniedAccessReason(enum.StrEnum):
 class AccessLog(IdMixin, TimestampMixin, Base):
     __tablename__ = "access_logs"
 
-    member_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
+    # The member's and staff member's ids come from identity. No foreign keys: the users
+    # table lives in the identity service's database, not access's.
+    member_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), index=True)
     event: Mapped[AccessEvent] = mapped_column(
         Enum(
             AccessEvent,
@@ -53,12 +49,8 @@ class AccessLog(IdMixin, TimestampMixin, Base):
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     source: Mapped[str] = mapped_column(String(50), default="biometric")
     # Set only for manual check-ins: the staff member who let the member in, and why.
-    performed_by_staff_id: Mapped[UUID | None] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
-    )
+    performed_by_staff_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), index=True)
     staff_reason: Mapped[str | None] = mapped_column(String(255))
-
-    user: Mapped[User] = relationship(back_populates="access_logs", foreign_keys=[member_id])
 
 
 class DeniedAccessAttempt(IdMixin, TimestampMixin, Base):
