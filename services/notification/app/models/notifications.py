@@ -9,6 +9,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, TimestampMixin, enum_values
+from app.shared.constants import NOTIFICATION_TYPE_MAX_LENGTH
 
 
 class NotificationType(StrEnum):
@@ -39,7 +40,7 @@ class Notification(Base, IdMixin, TimestampMixin):
             native_enum=False,
             create_constraint=True,
             values_callable=enum_values,
-            length=32,  # Part 1 column width; leaves room for new notification types
+            length=NOTIFICATION_TYPE_MAX_LENGTH,
         )
     )
     payload: Mapped[dict[str, Any]] = mapped_column(sa.JSON)

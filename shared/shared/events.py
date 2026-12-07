@@ -24,10 +24,12 @@ from redis.exceptions import ResponseError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from shared.constants import (
+    EVENT_CONSUMER_RESTART_SECONDS,
     EVENT_DEAD_LETTER_STREAM,
     EVENT_MAX_DELIVERIES,
     EVENT_READ_BATCH,
     EVENT_READ_BLOCK_MS,
+    EVENT_RETRY_DELAY_SECONDS,
     EVENT_STREAM_MAXLEN,
 )
 from shared.helpers import utc_now
@@ -115,7 +117,7 @@ class EventConsumer:
         self.consumer = group
         self.handlers = handlers
 
-    async def run_forever(self, retry_seconds: float = 2.0) -> None:
+    async def run_forever(self, retry_seconds: float = EVENT_CONSUMER_RESTART_SECONDS) -> None:
         """Run the consumer for the life of the process. A crash is logged and the loop
         restarts, instead of dying silently inside a background task."""
         while True:
@@ -159,7 +161,7 @@ class EventConsumer:
             if had_failure:
                 # Go back to the pending list so failed messages are retried.
                 positions = dict.fromkeys(streams, "0")
-                await asyncio.sleep(1)
+                await asyncio.sleep(EVENT_RETRY_DELAY_SECONDS)
 
     async def handle(self, stream: str, message_id: str, fields: Mapping[str, str]) -> bool:
         """Run one message's handler. Returns False when it should be retried later."""

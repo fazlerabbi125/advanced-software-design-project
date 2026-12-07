@@ -17,6 +17,10 @@ EVENT_DEAD_LETTER_STREAM = "events:dead"
 # Kept short so a blocking read never outlasts the Redis client's socket timeout.
 EVENT_READ_BLOCK_MS = 2_000
 EVENT_READ_BATCH = 50
+# Pause before re-reading pending messages after a handler fails.
+EVENT_RETRY_DELAY_SECONDS = 1.0
+# Pause before restarting a consumer loop that crashed.
+EVENT_CONSUMER_RESTART_SECONDS = 2.0
 
 # Optimistic Redis transactions (WATCH/MULTI/EXEC) retry this many times when another
 # client changes the watched key between WATCH and EXEC.
