@@ -34,10 +34,6 @@ class AppError(Exception):
         return self.errors or []
 
     @property
-    def commit_required(self) -> bool:
-        return isinstance(self.errors, dict) and bool(self.errors.get("commit_required"))
-
-    @property
     def position(self) -> int | None:
         if isinstance(self.errors, dict):
             position = self.errors.get("position")

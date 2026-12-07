@@ -82,15 +82,9 @@ class BookingServiceTests(unittest.IsolatedAsyncioTestCase):
     async def book(self, session_id, user_id=None):
         async with self.sessions() as session:
             service = BookingService(MembershipService())
-            try:
-                booking = await service.create(session, [], user_id or self.user_id, session_id)
-                await session.commit()
-                return booking
-            except AppError as error:
-                if not error.commit_required:
-                    raise
-                await session.commit()
-                raise
+            # The service commits itself, including the waitlist place it keeps when the
+            # session is full (it saves, then raises the conflict).
+            return await service.create(session, [], user_id or self.user_id, session_id)
 
     async def create(self, minutes=0):
         session_id = self.session_ids.get(minutes)

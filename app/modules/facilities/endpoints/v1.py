@@ -54,14 +54,9 @@ async def register_unit(
         unit = await service.register_unit(
             session, payload.name, payload.equipment_type, payload.zone
         )
-        await session.commit()
         return unit
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
 
 
 @router.post(
@@ -79,14 +74,9 @@ async def report_fault(
 ) -> Any:
     try:
         fault = await service.report_fault(session, unit_id, current_user.id, payload.description)
-        await session.commit()
         return fault
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
 
 
 @router.get(
@@ -119,15 +109,12 @@ async def confirm_fault(
 ) -> Any:
     now = utc_now()
     try:
-        fault, unit = await service.confirm_fault(session, fault_id, staff.id, now)
+        # Dependent steps: take the unit out of service, then move or cancel its slots.
+        # Only the last step commits, so a failure in either keeps neither.
+        fault, unit = await service.confirm_fault(session, fault_id, staff.id, now, commit=False)
         outcome = await outages.handle(session, unit, now)
-        await session.commit()
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
     return {
         "fault": fault,
         "moved_slots": outcome.moved,
@@ -145,14 +132,9 @@ async def dismiss_fault(
 ) -> Any:
     try:
         fault = await service.dismiss_fault(session, fault_id, staff.id)
-        await session.commit()
         return fault
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
 
 
 @router.post(
@@ -165,11 +147,6 @@ async def resolve_fault(
 ) -> Any:
     try:
         fault = await service.resolve_fault(session, fault_id, staff.id)
-        await session.commit()
         return fault
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise

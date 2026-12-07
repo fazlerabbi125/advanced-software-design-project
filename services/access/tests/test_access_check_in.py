@@ -13,6 +13,8 @@ class CheckInAccountTests(unittest.IsolatedAsyncioTestCase):
         session = MagicMock()
         session.get = AsyncMock(return_value=member)
         session.commit = AsyncMock()
+        session.flush = AsyncMock()
+        session.rollback = AsyncMock()
         session.refresh = AsyncMock()
         policy = MagicMock()
         policy.check = AsyncMock(return_value=True)
@@ -48,7 +50,8 @@ class CheckInAccountTests(unittest.IsolatedAsyncioTestCase):
         await service.check_in(session, 3, AccessZone.VIP_SAUNA, source="face_recognition")
 
         policy.check.assert_awaited_once_with(session, 3, AccessZone.VIP_SAUNA)
-        session.commit.assert_not_awaited()
+        # The service now saves the access log itself (BaseService.save).
+        session.commit.assert_awaited_once()
 
 
 class ManualCheckInTests(unittest.IsolatedAsyncioTestCase):

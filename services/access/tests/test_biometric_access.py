@@ -24,6 +24,9 @@ class ScannerCheckInServiceTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
         self.session = MagicMock()
         self.session.scalar = AsyncMock()
+        self.session.commit = AsyncMock()
+        self.session.flush = AsyncMock()
+        self.session.rollback = AsyncMock()
         self.access = MagicMock()
         self.access.check_in = AsyncMock()
         self.service = ScannerCheckInService(self.access)
@@ -51,7 +54,7 @@ class ScannerCheckInServiceTests(unittest.IsolatedAsyncioTestCase):
         statement = self.session.scalar.await_args.args[0]
         self.assertIn("member_profiles.biometric_template_id", str(statement))
         self.access.check_in.assert_awaited_once_with(
-            self.session, user_id, AccessZone.VIP_SAUNA, source="face_recognition"
+            self.session, user_id, AccessZone.VIP_SAUNA, source="face_recognition", commit=True
         )
         self.session.add.assert_not_called()
 
@@ -68,6 +71,8 @@ class ScannerCheckInServiceTests(unittest.IsolatedAsyncioTestCase):
         attempt = self.session.add.call_args.args[0]
         self.assertEqual(attempt.reason, DeniedAccessReason.UNKNOWN_TEMPLATE)
         self.assertEqual(attempt.biometric_template_id, self.template_id)
+        # The refusal is saved by the service before the error is raised.
+        self.session.commit.assert_awaited_once()
 
     async def test_low_confidence_is_audited_before_profile_lookup(self) -> None:
         with patch("app.modules.access.scanner_service.get_settings", return_value=self.settings):
@@ -150,17 +155,18 @@ class DeviceCheckInApiTests(unittest.TestCase):
         self.assertEqual(payload.template_id, self.template_id)
         self.assertEqual(payload.confidence, 0.92)
         self.assertIs(scanner, self.scanner)
-        self.session.commit.assert_awaited_once()
+        # The service commits; the endpoint no longer does.
+        self.session.commit.assert_not_awaited()
 
-    def test_denied_scan_commits_audit_record_before_returning_error(self) -> None:
+    def test_denied_scan_returns_the_error_without_endpoint_transaction_work(self) -> None:
         self.service.check_in.side_effect = AppError("unknown biometric template", 403)
 
         response = self.request()
 
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["detail"], "unknown biometric template")
-        self.session.commit.assert_awaited_once()
-        self.session.rollback.assert_not_awaited()
+        # ScannerCheckInService saved the audit record itself before raising.
+        self.session.commit.assert_not_awaited()
 
 
 if __name__ == "__main__":
