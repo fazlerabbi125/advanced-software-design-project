@@ -41,9 +41,9 @@ class EquipmentFault(Base, IdMixin, TimestampMixin):
     unit_id: Mapped[int] = mapped_column(
         sa.ForeignKey("equipment_units.id", ondelete="RESTRICT"), index=True
     )
-    reported_by_id: Mapped[UUID] = mapped_column(
-        sa.Uuid(as_uuid=True), sa.ForeignKey("users.id", ondelete="RESTRICT"), index=True
-    )
+    # User ids come from identity's token. Users live in identity's database, so
+    # there is no foreign key here.
+    reported_by_id: Mapped[UUID] = mapped_column(sa.Uuid(as_uuid=True), index=True)
     description: Mapped[str] = mapped_column(sa.String(1000))
     status: Mapped[FaultStatus] = mapped_column(
         sa.Enum(
@@ -57,12 +57,8 @@ class EquipmentFault(Base, IdMixin, TimestampMixin):
         index=True,
     )
     # The staff member who confirmed or dismissed the report, and when.
-    reviewed_by_id: Mapped[UUID | None] = mapped_column(
-        sa.Uuid(as_uuid=True), sa.ForeignKey("users.id", ondelete="SET NULL")
-    )
+    reviewed_by_id: Mapped[UUID | None] = mapped_column(sa.Uuid(as_uuid=True))
     reviewed_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
-    resolved_by_id: Mapped[UUID | None] = mapped_column(
-        sa.Uuid(as_uuid=True), sa.ForeignKey("users.id", ondelete="SET NULL")
-    )
+    resolved_by_id: Mapped[UUID | None] = mapped_column(sa.Uuid(as_uuid=True))
     resolved_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     unit: Mapped[EquipmentUnit] = relationship(back_populates="faults")

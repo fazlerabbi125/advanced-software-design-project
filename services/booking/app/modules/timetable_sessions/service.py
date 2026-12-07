@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppError
 from app.models.bookings import BookingResourceType
-from app.models.facilities import EquipmentUnit
+from app.models.equipment_units import EquipmentUnit
 from app.models.timetable_sessions import TimetableSession
 from app.modules.timetable_sessions.schemas import (
     CreateSessionRequest,

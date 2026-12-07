@@ -11,7 +11,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, IdMixin, TimestampMixin, enum_values
 
 if TYPE_CHECKING:
-    from app.models.auth import User
     from app.models.timetable_sessions import TimetableSession
 
 
@@ -40,9 +39,9 @@ class Booking(Base, IdMixin, TimestampMixin):
     __tablename__ = "bookings"
     __table_args__ = (sa.UniqueConstraint("user_id", "resource_name", "starts_at"),)
 
-    user_id: Mapped[UUID] = mapped_column(
-        sa.Uuid(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
+    # The member's id from identity. No foreign key: the users table lives in the
+    # identity service's database, not booking's.
+    user_id: Mapped[UUID] = mapped_column(sa.Uuid(as_uuid=True), index=True)
     resource_name: Mapped[str] = mapped_column(sa.String(150), index=True)
     resource_type: Mapped[BookingResourceType] = mapped_column(
         sa.Enum(
@@ -68,7 +67,6 @@ class Booking(Base, IdMixin, TimestampMixin):
         ),
         default=BookingStatus.CONFIRMED,
     )
-    user: Mapped[User] = relationship(back_populates="bookings")
     session: Mapped[TimetableSession | None] = relationship(back_populates="bookings")
 
 
@@ -79,9 +77,9 @@ class WaitlistEntry(Base, IdMixin, TimestampMixin):
     session_id: Mapped[int] = mapped_column(
         sa.ForeignKey("timetable_sessions.id", ondelete="RESTRICT"), index=True
     )
-    user_id: Mapped[UUID] = mapped_column(
-        sa.Uuid(as_uuid=True), sa.ForeignKey("users.id", ondelete="CASCADE"), index=True
-    )
+    # The member's id from identity. No foreign key: the users table lives in the
+    # identity service's database, not booking's.
+    user_id: Mapped[UUID] = mapped_column(sa.Uuid(as_uuid=True), index=True)
     status: Mapped[WaitlistStatus] = mapped_column(
         sa.Enum(
             WaitlistStatus,
@@ -94,4 +92,3 @@ class WaitlistEntry(Base, IdMixin, TimestampMixin):
     )
     offered_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     session: Mapped[TimetableSession] = relationship(back_populates="waitlist_entries")
-    user: Mapped[User] = relationship(back_populates="waitlist_entries")

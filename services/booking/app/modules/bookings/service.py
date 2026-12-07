@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import AppError
-from app.models.auth import User
 from app.models.bookings import (
     Booking,
     BookingResourceType,
@@ -16,8 +15,7 @@ from app.models.bookings import (
     WaitlistEntry,
     WaitlistStatus,
 )
-from app.models.facilities import EquipmentUnit
-from app.models.notifications import NotificationType
+from app.models.equipment_units import EquipmentUnit
 from app.models.timetable_sessions import TimetableSession
 from app.modules.bookings.builder import BookingContextBuilder
 from app.modules.bookings.eligibility import (
@@ -26,8 +24,7 @@ from app.modules.bookings.eligibility import (
     FutureSessionRule,
     build_eligibility_chain,
 )
-from app.modules.memberships.service import MembershipService
-from app.modules.notifications.service import NotificationEvent, NotificationObserver
+from app.modules.bookings.memberships import MembershipReader
 from app.shared.constants import (
     CHECK_IN_GRACE_MINUTES,
     CHECK_IN_OPENS_MINUTES,
@@ -43,6 +40,7 @@ from app.shared.pagination import (
     encode_cursor,
 )
 from shared.base_service import BaseService
+from shared.events import EventType
 
 
 def offer_deadline(offered_at: datetime, timetable_session: TimetableSession) -> datetime:
@@ -101,11 +99,9 @@ def _same_slot(bookings: Sequence[Booking], timetable_session: TimetableSession)
 class BookingService(BaseService):
     def __init__(
         self,
-        memberships: MembershipService,
-        notifications: NotificationObserver | None = None,
+        memberships: MembershipReader,
     ) -> None:
         self.memberships = memberships
-        self.notifications = notifications
 
     async def create(
         self,
@@ -134,7 +130,7 @@ class BookingService(BaseService):
         booking = await self._booking_row(session, user_id, timetable_session, context.bookings)
         self._confirm(booking, timetable_session)
         await self._record_booking(
-            session, pending_notifications, booking, NotificationType.BOOKING_CONFIRMED
+            session, pending_notifications, booking, EventType.BOOKING_CONFIRMED
         )
         await self.save(session, commit=commit)
         return booking
@@ -163,8 +159,12 @@ class BookingService(BaseService):
             raise AppError("this equipment is out of service", HTTPStatus.CONFLICT)
 
     async def _lock_member(self, session: AsyncSession, user_id: UUID) -> None:
-        """Serialize this member's eligibility check and write, including membership changes."""
-        await session.execute(select(User.id).where(User.id == user_id).with_for_update())
+        """Serialize this member's eligibility check and booking write.
+
+        Booking no longer owns a users table, so instead of locking the user's row we take a
+        PostgreSQL advisory lock keyed on the user id. It is released at commit or rollback.
+        """
+        await session.execute(select(func.pg_advisory_xact_lock(func.hashtext(str(user_id)))))
 
     async def _build_context(
         self, session: AsyncSession, user_id: UUID, timetable_session: TimetableSession
@@ -274,7 +274,7 @@ class BookingService(BaseService):
             session,
             pending_notifications,
             entry.user_id,
-            NotificationType.WAITLIST_OFFER_CREATED,
+            EventType.WAITLIST_OFFERED,
             {
                 "waitlist_entry_id": entry.id,
                 "timetable_session_id": timetable_session.id,
@@ -346,7 +346,7 @@ class BookingService(BaseService):
         self._confirm(booking, timetable_session)
         entry.status = WaitlistStatus.ACCEPTED
         await self._record_booking(
-            session, pending_notifications, booking, NotificationType.BOOKING_CONFIRMED
+            session, pending_notifications, booking, EventType.BOOKING_CONFIRMED
         )
         await self.save(session, commit=commit)
         return booking
@@ -538,7 +538,7 @@ class BookingService(BaseService):
             await self.release_places(session, pending_notifications, timetable_session, 1, now)
         booking.status = BookingStatus.CANCELLED
         await self._record_booking(
-            session, pending_notifications, booking, NotificationType.BOOKING_CANCELLED
+            session, pending_notifications, booking, EventType.BOOKING_CANCELLED
         )
         await self.save(session, commit=commit)
         return booking
@@ -559,7 +559,7 @@ class BookingService(BaseService):
         session: AsyncSession,
         pending_notifications: list,
         booking: Booking,
-        event_type: NotificationType,
+        event_type: EventType,
     ) -> None:
         # Flush so booking.id exists for the notification; the calling method commits.
         await self.save(session, commit=False)
@@ -582,12 +582,9 @@ class BookingService(BaseService):
         session: AsyncSession,
         pending_notifications: list,
         user_id: UUID,
-        event_type: NotificationType,
+        event_type: EventType,
         payload: dict[str, object],
     ) -> None:
-        if self.notifications is not None:
-            await self.notifications.observe(
-                session,
-                pending_notifications,
-                NotificationEvent(user_id=user_id, event_type=event_type, payload=payload),
-            )
+        # Collected during the transaction, published after the commit,
+        # so a rolled-back booking never sends an event.
+        pending_notifications.append((event_type.value, {"user_id": str(user_id), **payload}))
