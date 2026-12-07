@@ -1,35 +1,35 @@
+"""Equipment endpoints with the service replaced by a mock (no database or Redis)."""
+
 import os
 import unittest
-from unittest.mock import ANY, AsyncMock, patch
+from datetime import UTC, datetime, timedelta
+from unittest.mock import ANY, AsyncMock
 from uuid import uuid4
 
+import jwt
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.core.exceptions import AppError
-from app.models.auth import User, UserRole
 from app.models.facilities import EquipmentFault, EquipmentUnit, FaultStatus
-from app.modules.bookings.outages import CancelledBooking, MovedSlot, OutageOutcome
-from app.shared.pagination import PageMeta, PageResult
-from tests.settings import TEST_ENVIRONMENT
-from tests.test_booking_eligibility import NOW
+from app.modules.facilities.dependencies import get_facilities_service
+from app.modules.facilities.endpoints.v1 import router
+from shared.auth import Caller, UserRole, get_current_caller
+from shared.exceptions import AppError
+from shared.pagination import PageMeta, PageResult
 
+NOW = datetime(2026, 11, 2, 12, 0, tzinfo=UTC)
 MEMBER_ID, STAFF_ID = uuid4(), uuid4()
 
 
 def unit(**fields):
-    return EquipmentUnit(
-        **(
-            {
-                "id": 2,
-                "name": "Squat Rack 2",
-                "equipment_type": "squat_rack",
-                "zone": "gym_floor",
-                "in_service": True,
-            }
-            | fields
-        )
-    )
+    values = {
+        "id": 2,
+        "name": "Squat Rack 2",
+        "equipment_type": "squat_rack",
+        "zone": "gym_floor",
+        "in_service": True,
+    }
+    return EquipmentUnit(**(values | fields))
 
 
 def fault(**fields):
@@ -50,26 +50,16 @@ def fault(**fields):
 
 class EquipmentApiTests(unittest.TestCase):
     def setUp(self):
-        # Import the router with test-only settings; overridden dependencies never connect.
-        with patch.dict(os.environ, TEST_ENVIRONMENT):
-            from app.modules.auth.dependencies import get_current_user
-            from app.modules.facilities.dependencies import (
-                get_facilities_service,
-                get_outage_handler,
-            )
-            from app.modules.facilities.endpoints.v1 import router
         self.service = AsyncMock()
-        self.outages = AsyncMock()
-        self.current_user = User(id=STAFF_ID, role=UserRole.STAFF)
+        self.current_user = Caller(STAFF_ID, UserRole.STAFF)
         app = FastAPI()
         app.include_router(router)
-        app.dependency_overrides[get_current_user] = lambda: self.current_user
+        app.dependency_overrides[get_current_caller] = lambda: self.current_user
         app.dependency_overrides[get_facilities_service] = lambda: self.service
-        app.dependency_overrides[get_outage_handler] = lambda: self.outages
         self.client = TestClient(app)
 
     def test_members_report_faults_but_cannot_manage_them(self):
-        self.current_user = User(id=MEMBER_ID, role=UserRole.MEMBER)
+        self.current_user = Caller(MEMBER_ID, UserRole.MEMBER)
         self.service.report_fault.return_value = fault()
         self.service.list_units.return_value = PageResult(
             [unit()], PageMeta(page=1, limit=20, total_pages=1, total_count=1)
@@ -112,22 +102,16 @@ class EquipmentApiTests(unittest.TestCase):
         response = self.client.post("/equipment/99/faults", json={"description": "Broken"})
         self.assertEqual(response.status_code, 404)
 
-    def test_confirm_lists_every_affected_member(self):
+    def test_confirm_returns_only_the_fault(self):
+        # Moving or cancelling the unit's slots is booking's job now (FaultConfirmed event),
+        # so the response no longer lists moved slots or cancelled bookings.
         confirmed = fault(status=FaultStatus.CONFIRMED, reviewed_by_id=STAFF_ID, reviewed_at=NOW)
-        self.service.confirm_fault.return_value = (confirmed, unit(id=1, in_service=False))
-        self.outages.handle.return_value = OutageOutcome(
-            moved=[MovedSlot(4, "Squat Rack 1", "Squat Rack 2", [MEMBER_ID])],
-            cancelled=[CancelledBooking(9, 5, MEMBER_ID)],
-        )
-
+        self.service.confirm_fault.return_value = (confirmed, unit(in_service=False))
         response = self.client.post("/equipment/faults/7/confirm")
-
         self.assertEqual(response.status_code, 200)
-        body = response.json()
-        self.assertEqual(body["fault"]["status"], "confirmed")
-        self.assertEqual(body["moved_slots"][0]["to_unit"], "Squat Rack 2")
-        self.assertEqual(body["cancelled_bookings"][0]["booking_id"], 9)
-        self.outages.handle.assert_awaited_once_with(ANY, ANY, ANY)
+        self.assertEqual(response.json()["status"], "confirmed")
+        self.assertNotIn("moved_slots", response.json())
+        self.service.confirm_fault.assert_awaited_once_with(ANY, 7, STAFF_ID, ANY)
 
     def test_fault_errors(self):
         for method, path in (
@@ -140,7 +124,6 @@ class EquipmentApiTests(unittest.TestCase):
                 self.assertEqual(self.client.post(f"/equipment/faults/7/{path}").status_code, 404)
                 getattr(self.service, method).side_effect = AppError("wrong state", 409)
                 self.assertEqual(self.client.post(f"/equipment/faults/7/{path}").status_code, 409)
-        self.outages.handle.assert_not_awaited()
 
     def test_register_unit(self):
         self.service.register_unit.return_value = unit()
@@ -156,6 +139,40 @@ class EquipmentApiTests(unittest.TestCase):
             "/equipment", json={"name": "Squat Rack 2", "equipment_type": "squat rack"}
         )
         self.assertEqual(response.status_code, 409)
+
+
+class TokenTests(unittest.TestCase):
+    """Equipment checks identity's access token itself, with the shared secret."""
+
+    def setUp(self):
+        app = FastAPI()
+        app.include_router(router)
+        app.dependency_overrides[get_facilities_service] = AsyncMock
+        self.client = TestClient(app)
+
+    def token(self, secret=None, **changes):
+        claims = {
+            "sub": str(STAFF_ID),
+            "role": "member",
+            "type": "access",
+            "iss": os.environ["JWT_ISSUER"],
+            "aud": os.environ["JWT_AUDIENCE"],
+            "exp": datetime.now(UTC) + timedelta(minutes=5),
+        } | changes
+        secret = secret or os.environ["JWT_ACCESS_SECRET_KEY"]
+        return {"Authorization": f"Bearer {jwt.encode(claims, secret, algorithm='HS256')}"}
+
+    def status(self, headers=None):
+        return self.client.get("/equipment/faults", headers=headers).status_code
+
+    def test_tokens(self):
+        self.assertEqual(self.status(), 401)
+        self.assertEqual(self.status(self.token(secret="wrong-secret-0123456789abcdef0123")), 401)
+        self.assertEqual(self.status(self.token(type="refresh")), 401)
+        self.assertEqual(self.status(self.token(aud="someone-else")), 401)
+        self.assertEqual(self.status(self.token(role="nobody")), 401)
+        self.assertEqual(self.status(self.token()), 403)  # valid, but members are not staff
+        self.assertNotEqual(self.status(self.token(role="staff")), 401)
 
 
 if __name__ == "__main__":
