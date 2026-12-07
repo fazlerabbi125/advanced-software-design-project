@@ -3,10 +3,10 @@ from typing import Annotated, Any
 from fastapi import APIRouter, File, UploadFile, status
 
 from app.core.dependencies import DbSessionDep
-from app.core.exceptions import AppError, http_error
 from app.modules.auth.dependencies import CurrentUser
 from app.modules.members.dependencies import MemberServiceDep
 from app.modules.members.schemas import BiometricImageResponse
+from shared.exceptions import AppError, http_error
 
 router = APIRouter(prefix="/members", tags=["members"])
 
@@ -24,16 +24,6 @@ async def upload_biometric_image(
     image: Annotated[UploadFile, File()],
 ) -> Any:
     try:
-        profile = await service.upload_biometric_image(
-            session,
-            current_user.id,
-            image,
-        )
-        await session.commit()
+        return await service.upload_biometric_image(session, current_user.id, image)
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
-    return profile

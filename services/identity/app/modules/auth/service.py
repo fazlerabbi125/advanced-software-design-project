@@ -6,7 +6,6 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import AppError
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -14,10 +13,13 @@ from app.core.security import (
     hash_password,
     verify_password,
 )
+from app.events import IdentityPublisher
 from app.models.auth import RefreshToken, User, UserRole
 from app.models.members import MemberProfile
 from app.shared.constants import MIN_PASSWORD_LENGTH
-from app.shared.helpers import normalize_email, utc_now
+from shared.base_service import BaseService
+from shared.exceptions import AppError
+from shared.helpers import normalize_email, utc_now
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,10 +28,22 @@ class TokenPair:
     refresh_token: str
 
 
-class AuthService:
+class AuthService(BaseService):
+    def __init__(self, publisher: IdentityPublisher | None = None) -> None:
+        self.publisher = publisher
+
     async def register(
-        self, session: AsyncSession, email: str, password: str, name: str, phone: str | None
+        self,
+        session: AsyncSession,
+        email: str,
+        password: str,
+        name: str,
+        phone: str | None,
+        *,
+        commit: bool = True,
     ) -> User:
+        """Create the user and their member profile in one unit of work: if either insert
+        fails, neither is kept."""
         normalized_email = normalize_email(email)
         if len(password) < MIN_PASSWORD_LENGTH:
             raise AppError(
@@ -44,13 +58,16 @@ class AuthService:
         user = User(
             email=normalized_email, password_hash=hash_password(password), role=UserRole.MEMBER
         )
-        user.member_profile = MemberProfile(name=name, phone=phone)
+        profile = MemberProfile(name=name, phone=phone)
+        user.member_profile = profile
         session.add(user)
         try:
-            await session.flush()
+            await self.save(session, commit=commit)
         except IntegrityError as error:
-            # The database constraint closes the race between the earlier lookup and insert.
+            # The unique constraint closes the race between the earlier lookup and insert.
             raise AppError("email is already registered", HTTPStatus.CONFLICT) from error
+        if commit and self.publisher is not None:
+            await self.publisher.user_registered(user, profile)
         return user
 
     async def get_user_by_id(self, session: AsyncSession, user_id: str | UUID) -> User | None:
@@ -59,13 +76,21 @@ class AuthService:
         except ValueError:
             return None
 
-    async def login(self, session: AsyncSession, email: str, password: str) -> TokenPair:
+    async def login(
+        self, session: AsyncSession, email: str, password: str, *, commit: bool = True
+    ) -> TokenPair:
         user = await session.scalar(select(User).where(User.email == normalize_email(email)))
         if user is None or not user.is_active or not verify_password(password, user.password_hash):
             raise AppError("invalid email or password", HTTPStatus.UNAUTHORIZED)
-        return await self._issue_tokens(session, user)
+        tokens = self._issue_tokens(session, user)
+        await self.save(session, commit=commit)
+        return tokens
 
-    async def rotate_refresh_token(self, session: AsyncSession, refresh_token: str) -> TokenPair:
+    async def rotate_refresh_token(
+        self, session: AsyncSession, refresh_token: str, *, commit: bool = True
+    ) -> TokenPair:
+        """Revoke the presented refresh token and issue a new pair. Both changes are saved
+        together, so a token can never be revoked without its replacement being stored."""
         try:
             payload = decode_token(refresh_token, "refresh")
         except ValueError as error:
@@ -90,11 +115,14 @@ class AuthService:
         if user is None or not user.is_active:
             raise AppError("user is not active", HTTPStatus.UNAUTHORIZED)
         token_record.revoked_at = utc_now()
-        return await self._issue_tokens(session, user, token_record.family_id)
+        tokens = self._issue_tokens(session, user, token_record.family_id)
+        await self.save(session, commit=commit)
+        return tokens
 
-    async def _issue_tokens(
+    def _issue_tokens(
         self, session: AsyncSession, user: User, family_id: str | None = None
     ) -> TokenPair:
+        """Stage a new refresh-token row; the calling method saves it."""
         refresh_token, jti, resolved_family_id, expires_at = create_refresh_token(
             user.id, family_id
         )
@@ -106,7 +134,6 @@ class AuthService:
                 expires_at=expires_at,
             )
         )
-        await session.flush()
         return TokenPair(
             access_token=create_access_token(user.id, user.role.value),
             refresh_token=refresh_token,

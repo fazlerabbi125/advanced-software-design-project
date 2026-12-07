@@ -3,7 +3,6 @@ from typing import Any
 from fastapi import APIRouter, status
 
 from app.core.dependencies import DbSessionDep
-from app.core.exceptions import AppError, http_error
 from app.modules.auth.dependencies import AuthServiceDep
 from app.modules.auth.schemas import (
     LoginRequest,
@@ -12,6 +11,7 @@ from app.modules.auth.schemas import (
     TokenResponse,
     UserResponse,
 )
+from shared.exceptions import AppError, http_error
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -24,42 +24,24 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 )
 async def register(payload: RegisterRequest, session: DbSessionDep, service: AuthServiceDep) -> Any:
     try:
-        user = await service.register(
+        return await service.register(
             session, payload.email, payload.password, payload.name, payload.phone
         )
-        await session.commit()
-        return user
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
 
 
 @router.post("/login", response_model=TokenResponse, description="Sign in and issue JWT tokens.")
 async def login(payload: LoginRequest, session: DbSessionDep, service: AuthServiceDep) -> Any:
     try:
-        tokens = await service.login(session, payload.email, payload.password)
-        await session.commit()
-        return tokens
+        return await service.login(session, payload.email, payload.password)
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise
 
 
 @router.post("/refresh", response_model=TokenResponse, description="Rotate a refresh token.")
 async def refresh(payload: RefreshRequest, session: DbSessionDep, service: AuthServiceDep) -> Any:
     try:
-        tokens = await service.rotate_refresh_token(session, payload.refresh_token)
-        await session.commit()
-        return tokens
+        return await service.rotate_refresh_token(session, payload.refresh_token)
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        raise

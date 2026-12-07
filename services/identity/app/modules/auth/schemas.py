@@ -3,8 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.auth import UserRole
 from app.shared.constants import MIN_PASSWORD_LENGTH
+from shared.auth import UserRole
 
 
 class RegisterRequest(BaseModel):

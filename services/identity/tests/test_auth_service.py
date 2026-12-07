@@ -2,8 +2,8 @@ import unittest
 from http import HTTPStatus
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app.core.exceptions import AppError
 from app.modules.auth.service import AuthService
+from shared.exceptions import AppError
 
 
 class AuthServiceTests(unittest.IsolatedAsyncioTestCase):

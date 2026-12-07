@@ -1,0 +1,30 @@
+[project]
+name = "bfs-identity-service"
+version = "0.1.0"
+description = "Accounts, login tokens, member profiles and biometric enrolment"
+requires-python = ">=3.13.11"
+dependencies = [
+    "bfs-shared",
+    "alembic>=1.20.0",
+    "asyncpg>=0.32.0",
+    "fastapi[standard]>=0.143.0",
+    "pydantic-settings>=2.15.0",
+    "redis>=6.4.0",
+    "sqlalchemy[asyncio]>=2.1.4",
+    "uvicorn>=0.54.0",
+    "pwdlib[argon2]>=0.3.0",
+    "pyjwt>=2.10.1",
+    "python-multipart>=0.0.20",
+    "opencv-python-headless>=5.0.0.93",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+bfs-shared = { path = "../../shared", editable = true }

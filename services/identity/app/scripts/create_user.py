@@ -16,10 +16,12 @@ import sys
 from sqlalchemy import select
 
 from app.core.database import engine, session_factory
+from app.core.redis import close_redis_client, get_redis_client
 from app.core.security import hash_password
+from app.events import IdentityPublisher
 from app.models.auth import User, UserRole
 from app.shared.constants import MIN_PASSWORD_LENGTH
-from app.shared.helpers import normalize_email
+from shared.helpers import normalize_email
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -37,9 +39,12 @@ async def create_or_update_user(email: str, role: UserRole, password: str | None
     normalized_email = normalize_email(email)
     async with session_factory() as session:
         user = await session.scalar(select(User).where(User.email == normalized_email))
+        publisher = IdentityPublisher(get_redis_client())
         if user is not None:
             user.role = role
             await session.commit()
+            # Other services read the role from this snapshot, so refresh it after the commit.
+            await publisher.user_changed(user)
             return f"Updated {normalized_email}: role is now {role.value}"
 
         if password is None or len(password) < MIN_PASSWORD_LENGTH:
@@ -47,8 +52,10 @@ async def create_or_update_user(email: str, role: UserRole, password: str | None
                 f"--password of at least {MIN_PASSWORD_LENGTH} characters is required "
                 "to create a new user"
             )
-        session.add(User(email=normalized_email, password_hash=hash_password(password), role=role))
+        user = User(email=normalized_email, password_hash=hash_password(password), role=role)
+        session.add(user)
         await session.commit()
+        await publisher.user_changed(user)
         return f"Created {normalized_email} with role {role.value}"
 
 
@@ -60,6 +67,7 @@ async def main(argv: list[str] | None = None) -> int:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     finally:
+        await close_redis_client()
         await engine.dispose()
     return 0
 

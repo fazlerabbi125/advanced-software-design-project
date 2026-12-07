@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -15,19 +14,12 @@ from app.models.base import (
     TimestampMixin,
     enum_values,
 )
+from shared.auth import UserRole
 
 if TYPE_CHECKING:
-    from app.models.access import AccessLog
-    from app.models.bookings import Booking, WaitlistEntry
     from app.models.members import MemberProfile
-    from app.models.memberships import Membership
-    from app.models.notifications import Notification
 
-
-class UserRole(StrEnum):
-    MEMBER = "member"
-    STAFF = "staff"
-    MANAGER = "manager"
+__all__ = ["RefreshToken", "User", "UserRole"]
 
 
 class User(Base, TimestampMixin):
@@ -47,6 +39,9 @@ class User(Base, TimestampMixin):
         default=UserRole.MEMBER,
     )
     is_active: Mapped[bool] = mapped_column(default=True)
+    # Raised by SQLAlchemy on every UPDATE. The identity:user Redis snapshot stores it, so an
+    # older snapshot write can never replace a newer one.
+    version: Mapped[int] = mapped_column(server_default="1")
     member_profile: Mapped[MemberProfile | None] = relationship(
         back_populates="user",
         cascade=ASYNC_CASCADE,
@@ -57,24 +52,8 @@ class User(Base, TimestampMixin):
     refresh_tokens: Mapped[list[RefreshToken]] = relationship(
         back_populates="user", cascade=ASYNC_CASCADE, passive_deletes=True
     )
-    memberships: Mapped[list[Membership]] = relationship(
-        back_populates="user", cascade=ASYNC_CASCADE, passive_deletes=True
-    )
-    bookings: Mapped[list[Booking]] = relationship(
-        back_populates="user", cascade=ASYNC_CASCADE, passive_deletes=True
-    )
-    waitlist_entries: Mapped[list[WaitlistEntry]] = relationship(
-        back_populates="user", cascade=ASYNC_CASCADE, passive_deletes=True
-    )
-    access_logs: Mapped[list[AccessLog]] = relationship(
-        back_populates="user",
-        cascade=ASYNC_CASCADE,
-        passive_deletes=True,
-        foreign_keys="AccessLog.member_id",
-    )
-    notifications: Mapped[list[Notification]] = relationship(
-        back_populates="user", cascade=ASYNC_CASCADE, passive_deletes=True
-    )
+
+    __mapper_args__ = {"version_id_col": version}
 
 
 class RefreshToken(Base, IdMixin, TimestampMixin):

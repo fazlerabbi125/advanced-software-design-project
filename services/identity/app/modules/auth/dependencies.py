@@ -4,22 +4,30 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from app.core.dependencies import DbSessionDep
+from app.core.dependencies import DbSessionDep, RedisClientDep
 from app.core.security import decode_token
+from app.events import IdentityPublisher
 from app.models.auth import User, UserRole
 from app.modules.auth.service import AuthService
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def get_auth_service() -> AuthService:
-    return AuthService()
+def get_identity_publisher(redis: RedisClientDep) -> IdentityPublisher:
+    return IdentityPublisher(redis)
+
+
+IdentityPublisherDep = Annotated[IdentityPublisher, Depends(get_identity_publisher)]
+
+
+def get_auth_service(publisher: IdentityPublisherDep) -> AuthService:
+    return AuthService(publisher)
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 
 
-async def get_current_user(
+async def get_current_user(  # identity owns users, so it checks the database on every request
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     session: DbSessionDep,
     service: AuthServiceDep,

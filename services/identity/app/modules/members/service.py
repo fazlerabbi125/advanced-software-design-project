@@ -4,18 +4,23 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import AppError
+from app.events import IdentityPublisher
 from app.models.members import MemberProfile
-from app.shared.helpers import utc_now
 from app.storage.biometric_images import BiometricImageStorage, UploadStream
+from shared.base_service import BaseService
+from shared.exceptions import AppError
+from shared.helpers import utc_now
 
 
-class MemberService:
-    def __init__(self, storage: BiometricImageStorage) -> None:
+class MemberService(BaseService):
+    def __init__(
+        self, storage: BiometricImageStorage, publisher: IdentityPublisher | None = None
+    ) -> None:
         self.storage = storage
+        self.publisher = publisher
 
     async def upload_biometric_image(
-        self, session: AsyncSession, user_id: UUID, upload: UploadStream
+        self, session: AsyncSession, user_id: UUID, upload: UploadStream, *, commit: bool = True
     ) -> MemberProfile:
         profile = await session.scalar(
             select(MemberProfile).where(MemberProfile.user_id == user_id)
@@ -29,5 +34,7 @@ class MemberService:
         profile.biometric_image_key = stored_image.key
         profile.biometric_content_type = stored_image.content_type
         profile.biometric_uploaded_at = utc_now()
-        await session.flush()
+        await self.save(session, commit=commit)
+        if commit and self.publisher is not None:
+            await self.publisher.biometric_enrolled(profile)
         return profile
