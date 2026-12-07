@@ -27,7 +27,6 @@ from app.modules.bookings.eligibility import (
     build_eligibility_chain,
 )
 from app.modules.memberships.service import MembershipService
-from app.modules.notifications.service import NotificationEvent, NotificationObserver
 from app.shared.constants import (
     CHECK_IN_GRACE_MINUTES,
     CHECK_IN_OPENS_MINUTES,
@@ -101,10 +100,8 @@ class BookingService:
     def __init__(
         self,
         memberships: MembershipService,
-        notifications: NotificationObserver | None = None,
     ) -> None:
         self.memberships = memberships
-        self.notifications = notifications
 
     async def create(
         self,
@@ -545,9 +542,6 @@ class BookingService:
         event_type: BookingEvent,
         payload: dict[str, object],
     ) -> None:
-        if self.notifications is not None:
-            await self.notifications.observe(
-                session,
-                pending_notifications,
-                NotificationEvent(user_id=user_id, event_type=event_type, payload=payload),
-            )
+        # Collected during the transaction, published after the commit,
+        # so a rolled-back booking never sends an event.
+        pending_notifications.append((event_type.value, {"user_id": str(user_id), **payload}))
