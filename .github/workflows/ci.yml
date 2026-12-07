@@ -28,13 +28,12 @@ jobs:
           - project: services/notification
             migrate: true
             test: true
-          # Owners enable migrations and tests once their modules are wired in.
           - project: services/booking
-            migrate: false
-            test: false
+            migrate: true
+            test: true
           - project: services/access
-            migrate: false
-            test: false
+            migrate: true
+            test: true
           - project: services/equipment
             migrate: true
             test: true
