@@ -5,14 +5,8 @@ from fastapi import APIRouter, Query, status
 from app.core.dependencies import DbSessionDep
 from app.core.exceptions import AppError, http_error
 from app.models.facilities import FaultStatus
-from app.modules.auth.dependencies import CurrentUser
-from app.modules.facilities.dependencies import (
-    FacilitiesServiceDep,
-    OutageHandlerDep,
-    StaffUser,
-)
+from app.modules.facilities.dependencies import FacilitiesServiceDep, StaffUser
 from app.modules.facilities.schemas import (
-    ConfirmFaultResponse,
     EquipmentUnitResponse,
     FaultResponse,
     RegisterUnitRequest,
@@ -20,6 +14,7 @@ from app.modules.facilities.schemas import (
 )
 from app.shared.helpers import utc_now
 from app.shared.pagination import PageParamsDep, PageResponse
+from shared.auth import CurrentUser
 
 router = APIRouter(prefix="/equipment", tags=["equipment"])
 
@@ -97,29 +92,20 @@ async def list_faults(
 
 @router.post(
     "/faults/{fault_id}/confirm",
-    response_model=ConfirmFaultResponse,
-    description="Confirm a fault and handle affected slots.",
+    response_model=FaultResponse,
+    description=(
+        "Confirm a fault and take the unit out of service. The booking service then moves "
+        "or cancels the unit's future slots when it receives FaultConfirmed."
+    ),
 )
 async def confirm_fault(
-    fault_id: int,
-    staff: StaffUser,
-    session: DbSessionDep,
-    service: FacilitiesServiceDep,
-    outages: OutageHandlerDep,
+    fault_id: int, staff: StaffUser, session: DbSessionDep, service: FacilitiesServiceDep
 ) -> Any:
-    now = utc_now()
     try:
-        # Dependent steps: take the unit out of service, then move or cancel its slots.
-        # Only the last step commits, so a failure in either keeps neither.
-        fault, unit = await service.confirm_fault(session, fault_id, staff.id, now, commit=False)
-        outcome = await outages.handle(session, unit, now)
+        fault, _ = await service.confirm_fault(session, fault_id, staff.id, utc_now())
     except AppError as error:
         raise http_error(error) from error
-    return {
-        "fault": fault,
-        "moved_slots": outcome.moved,
-        "cancelled_bookings": outcome.cancelled,
-    }
+    return fault
 
 
 @router.post(

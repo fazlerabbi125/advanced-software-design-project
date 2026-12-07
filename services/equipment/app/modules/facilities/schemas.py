@@ -49,28 +49,3 @@ class FaultResponse(BaseModel):
     reviewed_at: datetime | None
     resolved_by_id: UUID | None
     resolved_at: datetime | None
-
-
-class MovedSlotResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    session_id: int
-    from_unit: str
-    to_unit: str
-    member_ids: list[UUID]
-
-
-class CancelledBookingResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    booking_id: int
-    session_id: int
-    member_id: UUID
-
-
-class ConfirmFaultResponse(BaseModel):
-    """The confirmed fault and every member whose future slot moved or was cancelled."""
-
-    fault: FaultResponse
-    moved_slots: list[MovedSlotResponse]
-    cancelled_bookings: list[CancelledBookingResponse]
