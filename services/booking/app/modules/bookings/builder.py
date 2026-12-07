@@ -18,14 +18,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.bookings import Booking, BookingStatus
-from app.models.facilities import EquipmentUnit
+from app.models.facilities import EquipmentUnit  # TODO seam: equipment (waiting on Sean)
 from app.models.timetable_sessions import TimetableSession
 from app.modules.bookings.eligibility import BookingContext, week_bounds
 from app.shared.constants import NO_SHOW_PENALTY_DAYS, NO_SHOW_PENALTY_LIMIT
 
 if TYPE_CHECKING:
-    from app.models.memberships import Membership
-    from app.modules.memberships.service import MembershipService
+    from app.modules.bookings.memberships import MembershipReader
+    from shared.snapshots import MembershipSnapshot
 
 
 class BookingContextBuilder:
@@ -36,7 +36,7 @@ class BookingContextBuilder:
         self.user_id = user_id
         self.now = now
         self.timetable_session: TimetableSession | None = None
-        self.membership: Membership | None = None
+        self.membership: MembershipSnapshot | None = None
         self.membership_loaded = False
         self.bookings: list[Booking] = []
         self.has_unresolved_no_shows = False
@@ -47,11 +47,13 @@ class BookingContextBuilder:
         self.timetable_session = timetable_session
         return self
 
-    async def with_membership(self, memberships: MembershipService) -> Self:
-        """Load the member's current membership with its plan and entitlements."""
-        self.membership = await memberships.booking_membership(
-            self.db, self.user_id, self.now.date()
-        )
+    async def with_membership(self, memberships: MembershipReader) -> Self:
+        """Load the member's current membership with its plan and entitlements.
+
+        The membership service owns this data; booking reads its Redis snapshot through
+        MembershipReader instead of querying a memberships table.
+        """
+        self.membership = await memberships.current(self.user_id)
         self.membership_loaded = True
         return self
 

@@ -4,15 +4,14 @@ from fastapi import APIRouter, HTTPException, status
 
 from app.core.dependencies import DbSessionDep
 from app.core.exceptions import AppError, http_error
-from app.modules.auth.dependencies import CurrentUser
-from app.modules.bookings.dependencies import BookingServiceDep
+from app.modules.bookings.dependencies import BookingServiceDep, EventPublisherDep
 from app.modules.bookings.schemas import (
     BookingResponse,
     CreateBookingRequest,
     SessionWaitlistResponse,
 )
-from app.modules.notifications.dependencies import NotificationPublisherDep
 from app.shared.pagination import CursorParamsDep, CursorResponse
+from shared.auth import CurrentUser
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
@@ -40,7 +39,7 @@ async def create_booking(
     current_user: CurrentUser,
     session: DbSessionDep,
     service: BookingServiceDep,
-    publisher: NotificationPublisherDep,
+    publisher: EventPublisherDep,
 ) -> Any:
     pending_notifications: list = []
     try:
@@ -84,7 +83,7 @@ async def accept_waitlist_offer(
     current_user: CurrentUser,
     session: DbSessionDep,
     service: BookingServiceDep,
-    publisher: NotificationPublisherDep,
+    publisher: EventPublisherDep,
 ) -> Any:
     pending_notifications: list = []
     try:
@@ -139,7 +138,7 @@ async def cancel_booking(
     current_user: CurrentUser,
     session: DbSessionDep,
     service: BookingServiceDep,
-    publisher: NotificationPublisherDep,
+    publisher: EventPublisherDep,
 ) -> Any:
     pending_notifications: list = []
     try:

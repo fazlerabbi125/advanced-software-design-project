@@ -14,9 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.redis import get_redis_client
 from app.models.bookings import Booking, BookingStatus, WaitlistEntry, WaitlistStatus
 from app.models.timetable_sessions import TimetableSession
+from app.modules.bookings.events import BookingEventPublisher
+from app.modules.bookings.memberships import MembershipReader
 from app.modules.bookings.service import BookingService, check_in_deadline, offer_deadline
-from app.modules.memberships.service import MembershipService
-from app.modules.notifications.service import NotificationObserver, NotificationPublisher
 from app.shared.helpers import utc_now
 
 
@@ -41,9 +41,9 @@ async def expire_waitlist_offers(db: AsyncSession, now: datetime) -> int:
         )
     ).all()
     await db.rollback()
-    notifications = NotificationObserver()
-    publisher = NotificationPublisher(get_redis_client())
-    service = BookingService(MembershipService(), notifications)
+    redis = get_redis_client()
+    publisher = BookingEventPublisher(redis)
+    service = BookingService(MembershipReader(redis))
     expired = 0
     for session_id in session_ids:
         timetable_session = await _lock_session(db, session_id)
@@ -99,9 +99,9 @@ async def detect_no_shows(db: AsyncSession, now: datetime) -> int:
     for booking_id, session_id in candidates:
         by_session[session_id].append(booking_id)
 
-    notifications = NotificationObserver()
-    publisher = NotificationPublisher(get_redis_client())
-    service = BookingService(MembershipService(), notifications)
+    redis = get_redis_client()
+    publisher = BookingEventPublisher(redis)
+    service = BookingService(MembershipReader(redis))
     marked = 0
     for session_id, booking_ids in by_session.items():
         timetable_session = await _lock_session(db, session_id)

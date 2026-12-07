@@ -4,14 +4,12 @@ from fastapi import Depends
 
 from app.core.dependencies import RedisClientDep
 from app.modules.bookings.events import BookingEventPublisher
+from app.modules.bookings.memberships import MembershipReader
 from app.modules.bookings.service import BookingService
-from app.modules.memberships.dependencies import MembershipServiceDep
 
 
-def get_booking_service(
-    memberships: MembershipServiceDep,
-) -> BookingService:
-    return BookingService(memberships)
+def get_booking_service(redis: RedisClientDep) -> BookingService:
+    return BookingService(MembershipReader(redis))
 
 
 def get_event_publisher(redis: RedisClientDep) -> BookingEventPublisher:
