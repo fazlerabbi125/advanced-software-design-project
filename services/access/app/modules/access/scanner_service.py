@@ -1,7 +1,6 @@
 """Trusted biometric-scanner check-in orchestration."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from http import HTTPStatus
 
 from sqlalchemy import select
@@ -13,6 +12,8 @@ from app.models.access import AccessZone, DeniedAccessAttempt, DeniedAccessReaso
 from app.models.members import MemberProfile
 from app.modules.access.access_service import AccessService, CheckInResult
 from app.modules.access.schemas import DeviceCheckInRequest
+from shared.base_service import BaseService
+from shared.helpers import utc_now
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,17 +22,25 @@ class AuthenticatedScanner:
     key_fingerprint: str
 
 
-class ScannerCheckInService:
+class ScannerCheckInService(BaseService):
     """Applies trusted scanner matches without loading every member profile."""
 
     def __init__(self, access: AccessService) -> None:
         self.access = access
 
     async def check_in(
-        self, session: AsyncSession, payload: DeviceCheckInRequest, scanner: AuthenticatedScanner
+        self,
+        session: AsyncSession,
+        payload: DeviceCheckInRequest,
+        scanner: AuthenticatedScanner,
+        *,
+        commit: bool = True,
     ) -> CheckInResult:
+        """Check a scanned member in. A refused scan is saved as a DeniedAccessAttempt before
+        the error is raised, so every refusal is audited."""
         if payload.confidence < get_settings().biometric_min_confidence:
             await self._record_denial(session, payload, scanner, DeniedAccessReason.LOW_CONFIDENCE)
+            await self.save(session, commit=commit)
             raise AppError("biometric confidence is too low", HTTPStatus.FORBIDDEN)
 
         profile = await session.scalar(
@@ -41,11 +50,12 @@ class ScannerCheckInService:
             await self._record_denial(
                 session, payload, scanner, DeniedAccessReason.UNKNOWN_TEMPLATE
             )
+            await self.save(session, commit=commit)
             raise AppError("unknown biometric template", HTTPStatus.FORBIDDEN)
 
         try:
             return await self.access.check_in(
-                session, profile.user_id, scanner.zone, source="face_recognition"
+                session, profile.user_id, scanner.zone, source="face_recognition", commit=commit
             )
         except AppError as error:
             reason = (
@@ -54,6 +64,7 @@ class ScannerCheckInService:
                 else DeniedAccessReason.ACCESS_DENIED
             )
             await self._record_denial(session, payload, scanner, reason)
+            await self.save(session, commit=commit)
             raise
 
     async def _record_denial(
@@ -70,6 +81,6 @@ class ScannerCheckInService:
                 zone=scanner.zone,
                 confidence=payload.confidence,
                 reason=reason,
-                occurred_at=datetime.now(UTC),
+                occurred_at=utc_now(),
             )
         )

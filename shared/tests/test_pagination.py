@@ -3,7 +3,7 @@ import unittest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from app.shared.pagination import (
+from shared.pagination import (
     CursorDirection,
     CursorParams,
     PageParams,

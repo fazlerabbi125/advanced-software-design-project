@@ -17,6 +17,7 @@ from app.models.auth import User
 from app.modules.access.occupancy import ZoneOccupancy
 from app.modules.access.policies import AccessPolicy
 from app.shared.helpers import utc_now
+from shared.base_service import BaseService
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ class CheckInResult:
     took_new_place: bool
 
 
-class AccessService:
+class AccessService(BaseService):
     def __init__(
         self,
         occupancy: ZoneOccupancy,
@@ -45,6 +46,8 @@ class AccessService:
         event: AccessEvent = AccessEvent.CHECK_IN,
         staff_id: UUID | None = None,
         reason: str | None = None,
+        *,
+        commit: bool = True,
     ) -> CheckInResult:
         if event == AccessEvent.MANUAL_CHECK_IN and (staff_id is None or not reason):
             raise AppError(
@@ -72,11 +75,21 @@ class AccessService:
             staff_reason=reason,
         )
         session.add(access_log)
+        try:
+            await self.save(session, commit=commit)
+        except Exception:
+            # The policy already counted the member in Redis; give the place back so a failed
+            # save does not leave a phantom visitor taking a VIP place.
+            if took_new_place:
+                await self.release_place(member_id, zone)
+            raise
         return CheckInResult(access_log=access_log, took_new_place=took_new_place)
 
     async def check_out(
-        self, session: AsyncSession, member_id: UUID, zone: AccessZone
+        self, session: AsyncSession, member_id: UUID, zone: AccessZone, *, commit: bool = True
     ) -> AccessLog:
+        if not await self.occupancy.is_inside(zone.value, member_id):
+            raise AppError("this member is not checked in to this zone", HTTPStatus.CONFLICT)
         access_log = AccessLog(
             member_id=member_id,
             event=AccessEvent.CHECK_OUT,
@@ -84,6 +97,9 @@ class AccessService:
             occurred_at=utc_now(),
         )
         session.add(access_log)
+        await self.save(session, commit=commit)
+        # Only free the place once the check-out is stored.
+        await self.release_place(member_id, zone)
         return access_log
 
     async def release_place(self, member_id: UUID, zone: AccessZone) -> None:

@@ -1,0 +1,26 @@
+[project]
+name = "bfs-access-service"
+version = "0.1.0"
+description = "Zone access, scanner check-in, occupancy and VIP waiting lists"
+requires-python = ">=3.13.11"
+dependencies = [
+    "bfs-shared",
+    "alembic>=1.20.0",
+    "asyncpg>=0.32.0",
+    "fastapi[standard]>=0.143.0",
+    "pydantic-settings>=2.15.0",
+    "redis>=6.4.0",
+    "sqlalchemy[asyncio]>=2.1.4",
+    "uvicorn>=0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+bfs-shared = { path = "../../shared", editable = true }

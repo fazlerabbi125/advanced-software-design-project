@@ -40,18 +40,10 @@ async def check_in(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions"
         )
-    result = None
     try:
         result = await service.check_in(session, member_id, payload.zone)
-        await session.commit()
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        if result is not None and result.took_new_place:
-            await service.release_place(member_id, payload.zone)
-        raise
     return result.access_log
 
 
@@ -67,7 +59,6 @@ async def manual_check_in(
     service: AccessServiceDep,
     staff: Annotated[User, Depends(require_roles(UserRole.STAFF, UserRole.MANAGER))],
 ) -> Any:
-    result = None
     try:
         result = await service.check_in(
             session,
@@ -78,15 +69,8 @@ async def manual_check_in(
             staff_id=staff.id,
             reason=payload.reason,
         )
-        await session.commit()
     except AppError as error:
-        await session.rollback()
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        if result is not None and result.took_new_place:
-            await service.release_place(payload.member_id, payload.zone)
-        raise
     return result.access_log
 
 
@@ -108,13 +92,9 @@ async def check_out(
             status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions"
         )
     try:
-        access_log = await service.check_out(session, member_id, payload.zone)
-        await session.commit()
-    except Exception:
-        await session.rollback()
-        raise
-    await service.release_place(member_id, payload.zone)
-    return access_log
+        return await service.check_out(session, member_id, payload.zone)
+    except AppError as error:
+        raise http_error(error) from error
 
 
 @router.get("/occupancy", description="Show current zone occupancy for staff.")
@@ -137,22 +117,11 @@ async def device_check_in(
     service: ScannerCheckInServiceDep,
     scanner: AuthenticatedScannerDep,
 ) -> Any:
-    result = None
     try:
         result = await service.check_in(session, payload, scanner)
-        await session.commit()
     except AppError as error:
-        try:
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
+        # The refused scan was already saved by the service.
         raise http_error(error) from error
-    except Exception:
-        await session.rollback()
-        if result is not None and result.took_new_place:
-            await service.access.release_place(result.access_log.member_id, scanner.zone)
-        raise
     return result.access_log
 
 

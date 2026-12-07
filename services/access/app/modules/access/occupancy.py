@@ -10,8 +10,11 @@ from app.shared.constants import VIP_WAITLIST_HOLD_SECONDS, CacheKey
 
 # Runs inside Redis as a single step, so two people arriving at the same moment
 # cannot both take the last free place, and nobody can jump the waiting list.
-# KEYS[1] = zone visits, KEYS[2] = zone waiting list.
+# KEYS[1] = zone visits, KEYS[2] = zone waiting list (scored by when each member joined, so
+# it keeps the queue order), KEYS[3] = when each waiting member last scanned.
 # ARGV = now, visit end time, member id, capacity (0 = no limit), key TTL, waiting-list hold.
+# A waiting member keeps their place for as long as they keep coming back: only members who
+# have not scanned for the hold time are dropped from the list.
 # Returns 1 when the member is let in, 0 when they were already inside (their visit is
 # extended), and -N when the zone is full and they are number N on the waiting list.
 ENTER_SCRIPT = """
@@ -23,7 +26,11 @@ if redis.call('ZSCORE', KEYS[1], ARGV[3]) then
 end
 local capacity = tonumber(ARGV[4])
 if capacity > 0 then
-    redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf', now - tonumber(ARGV[6]))
+    local cutoff = now - tonumber(ARGV[6])
+    for _, gone in ipairs(redis.call('ZRANGEBYSCORE', KEYS[3], '-inf', cutoff)) do
+        redis.call('ZREM', KEYS[2], gone)
+    end
+    redis.call('ZREMRANGEBYSCORE', KEYS[3], '-inf', cutoff)
     local free = capacity - redis.call('ZCARD', KEYS[1])
     local rank = redis.call('ZRANK', KEYS[2], ARGV[3])
     local ahead = rank or redis.call('ZCARD', KEYS[2])
@@ -32,9 +39,12 @@ if capacity > 0 then
             redis.call('ZADD', KEYS[2], now, ARGV[3])
             redis.call('EXPIRE', KEYS[2], ARGV[5])
         end
+        redis.call('ZADD', KEYS[3], now, ARGV[3])
+        redis.call('EXPIRE', KEYS[3], ARGV[5])
         return -(ahead + 1)
     end
     redis.call('ZREM', KEYS[2], ARGV[3])
+    redis.call('ZREM', KEYS[3], ARGV[3])
 end
 redis.call('ZADD', KEYS[1], ARGV[2], ARGV[3])
 redis.call('EXPIRE', KEYS[1], ARGV[5])
@@ -78,9 +88,10 @@ class ZoneOccupancy:
         result = int(
             await self.client.eval(
                 ENTER_SCRIPT,
-                2,
+                3,
                 CacheKey.OCCUPANCY.build(zone),
                 CacheKey.VIP_WAITLIST.build(zone),
+                CacheKey.VIP_WAITLIST_SEEN.build(zone),
                 now,
                 now + stay_seconds,
                 str(member_id),
@@ -109,15 +120,22 @@ class ZoneOccupancy:
     async def waitlist_position(self, zone: str, member_id: UUID) -> int | None:
         """The member's place on the zone's waiting list (1 = next in), or None."""
         key = CacheKey.VIP_WAITLIST.build(zone)
-        oldest_kept = time.time() - VIP_WAITLIST_HOLD_SECONDS
-        async with self.client.pipeline(transaction=True) as pipeline:
-            pipeline.zremrangebyscore(key, "-inf", oldest_kept)
-            pipeline.zrank(key, str(member_id))
-            _, rank = await pipeline.execute()
+        last_seen = await self.client.zscore(CacheKey.VIP_WAITLIST_SEEN.build(zone), str(member_id))
+        if last_seen is None or last_seen < time.time() - VIP_WAITLIST_HOLD_SECONDS:
+            return None  # never joined, or stopped coming back and lost the place
+        rank = await self.client.zrank(key, str(member_id))
         return None if rank is None else int(rank) + 1
 
     async def leave_waitlist(self, zone: str, member_id: UUID) -> None:
-        await self.client.zrem(CacheKey.VIP_WAITLIST.build(zone), str(member_id))
+        async with self.client.pipeline(transaction=True) as pipeline:
+            pipeline.zrem(CacheKey.VIP_WAITLIST.build(zone), str(member_id))
+            pipeline.zrem(CacheKey.VIP_WAITLIST_SEEN.build(zone), str(member_id))
+            await pipeline.execute()
+
+    async def is_inside(self, zone: str, member_id: UUID) -> bool:
+        """Whether the member is counted in the zone right now (their visit has not ended)."""
+        visit_ends = await self.client.zscore(CacheKey.OCCUPANCY.build(zone), str(member_id))
+        return visit_ends is not None and visit_ends > time.time()
 
 
 def get_zone_occupancy() -> ZoneOccupancy:

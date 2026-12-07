@@ -1,5 +1,6 @@
 .env
-.env.docker
+.env.*
+!.env.*example
 .venv
 .kilo
 .claude
@@ -9,3 +10,5 @@
 .uv-cache
 __pycache__
 *.py[cod]
+CLAUDE.local.md
+.claude
