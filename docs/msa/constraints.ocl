@@ -1,0 +1,79 @@
+-- BFS Gym Part 2: business rules as OCL, grouped by the service that owns the data.
+-- Each rule only uses classes held in that service's own database. Booking and access
+-- check membership rules against the membership snapshot in Redis (MembershipSnapshot),
+-- written by the membership service, so they do not call it while a member waits.
+--
+-- Source of each rule in the Part 1 code (main, ee40c49):
+--   models/memberships.py, models/timetable_sessions.py (database check constraints)
+--   modules/memberships/states.py (State pattern)
+--   modules/bookings/eligibility.py (eligibility chain)
+--   modules/access/policies.py (Strategy)
+-- Date and DateTime are model types with the usual comparisons; addDays() is a helper.
+
+---------------------------------------------------------------- membership service
+package membership
+
+context MembershipPlan
+  inv limitsNotNegative: self.bookingWindowDays >= 0 and self.weeklyBookingLimit >= 0
+  inv entitlementsUnique: self.entitlements->isUnique(e | e.entitlement)
+
+context Membership
+  inv validPeriod: self.startsOn <= self.endsOn
+
+-- Only an active membership can be cancelled (ActiveState.cancel); the others refuse.
+context Membership::cancel()
+  pre  onlyWhenActive: self.status = MembershipStatus::active
+  post nowCancelled:   self.status = MembershipStatus::cancelled
+
+endpackage
+
+---------------------------------------------------------------- booking service
+package booking
+
+context TimetableSession
+  inv withinCapacity: self.capacity > 0 and self.allocatedCount >= 0
+                      and self.allocatedCount <= self.capacity
+  inv endsAfterStart: self.endsAt > self.startsAt
+  def: requiredEntitlement : Entitlement =
+    if self.resourceType = ResourceType::class then Entitlement::classBooking
+    else if self.resourceType = ResourceType::pool then Entitlement::poolBooking
+    else if self.resourceType = ResourceType::personalTraining then Entitlement::personalTraining
+    else Entitlement::gymFloorAccess
+    endif endif endif
+
+-- A member cannot hold two live bookings that start at the same time (SameStartRule).
+context Booking
+  inv noDoubleBooking:
+    Booking.allInstances()->select(b | b.userId = self.userId
+        and b.startsAt = self.startsAt
+        and b.status <> BookingStatus::cancelled)->size() <= 1
+
+-- Book Session: the eligibility chain written as preconditions, read from the local copy.
+context BookingService::book(userId : UUID, s : TimetableSession, now : DateTime) : Booking
+  pre inFuture:      s.startsAt > now
+  pre activeCopy:    MembershipSnapshot.allInstances()->exists(m | m.userId = userId
+                       and m.status = MembershipStatus::active
+                       and m.startsOn <= s.startsAt and s.startsAt <= m.endsOn)
+  pre entitled:      MembershipSnapshot.allInstances()->any(m | m.userId = userId)
+                       .entitlements->includes(s.requiredEntitlement)
+  pre insideWindow:  s.startsAt <= now.addDays(MembershipSnapshot.allInstances()
+                       ->any(m | m.userId = userId).bookingWindowDays)
+  post seatTaken:    s.allocatedCount@pre < s.capacity implies
+                       (s.allocatedCount = s.allocatedCount@pre + 1
+                        and result.status = BookingStatus::confirmed)
+  post fullUnchanged: s.allocatedCount@pre = s.capacity implies
+                       s.allocatedCount = s.capacity
+
+endpackage
+
+---------------------------------------------------------------- access service
+package access
+
+-- VipAreaPolicy: the plan must include the VIP area, and a full room admits nobody.
+context AccessService::checkIn(userId : UUID, z : Zone) : Boolean
+  pre vipEntitled: z.isVip implies MembershipSnapshot.allInstances()->exists(m |
+                     m.userId = userId and m.status = MembershipStatus::active
+                     and m.entitlements->includes(Entitlement::vipAreaAccess))
+  post vipNeverOverCapacity: z.isVip implies z.occupancy <= z.capacity
+
+endpackage

@@ -1,0 +1,3624 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "BFS Gym API",
+  "version": "0.1.0"
+ },
+ "paths": {
+  "/api/v1/auth/register": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Register",
+    "description": "Register a member account.",
+    "operationId": "register_api_v1_auth_register_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegisterRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/login": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Login",
+    "description": "Sign in and issue JWT tokens.",
+    "operationId": "login_api_v1_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/auth/refresh": {
+   "post": {
+    "tags": [
+     "auth"
+    ],
+    "summary": "Refresh",
+    "description": "Rotate a refresh token.",
+    "operationId": "refresh_api_v1_auth_refresh_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefreshRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/members/me/biometric-image": {
+   "post": {
+    "tags": [
+     "members"
+    ],
+    "summary": "Upload Biometric Image",
+    "description": "Upload your biometric enrolment image.",
+    "operationId": "upload_biometric_image_api_v1_members_me_biometric_image_post",
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_biometric_image_api_v1_members_me_biometric_image_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BiometricImageResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/memberships/plans": {
+   "get": {
+    "tags": [
+     "memberships"
+    ],
+    "summary": "List Plans",
+    "description": "List plans currently on sale.",
+    "operationId": "list_plans_api_v1_memberships_plans_get",
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1,
+       "title": "Page"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PageResponse_PlanResponse_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "memberships"
+    ],
+    "summary": "Create Plan",
+    "description": "Create a membership plan.",
+    "operationId": "create_plan_api_v1_memberships_plans_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreatePlanRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/memberships/plans/all": {
+   "get": {
+    "tags": [
+     "memberships"
+    ],
+    "summary": "List All Plans",
+    "description": "List all plans for managers.",
+    "operationId": "list_all_plans_api_v1_memberships_plans_all_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1,
+       "title": "Page"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PageResponse_PlanResponse_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/memberships/plans/{plan_id}": {
+   "patch": {
+    "tags": [
+     "memberships"
+    ],
+    "summary": "Update Plan",
+    "description": "Update a membership plan.",
+    "operationId": "update_plan_api_v1_memberships_plans__plan_id__patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "plan_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Plan Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UpdatePlanRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "memberships"
+    ],
+    "summary": "Deactivate Plan",
+    "description": "Take a plan off sale.",
+    "operationId": "deactivate_plan_api_v1_memberships_plans__plan_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "plan_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Plan Id"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/memberships/purchase": {
+   "post": {
+    "tags": [
+     "memberships"
+    ],
+    "summary": "Purchase Membership",
+    "description": "Create a Stripe Checkout session for a plan.",
+    "operationId": "purchase_membership_api_v1_memberships_purchase_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PurchaseRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PurchaseResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/memberships/me": {
+   "get": {
+    "tags": [
+     "memberships"
+    ],
+    "summary": "List My Memberships",
+    "description": "List your memberships.",
+    "operationId": "list_my_memberships_api_v1_memberships_me_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "name": "direction",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/CursorDirection",
+       "default": "next"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CursorResponse_MembershipResponse_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/memberships/me/cancel": {
+   "post": {
+    "tags": [
+     "memberships"
+    ],
+    "summary": "Cancel My Membership",
+    "description": "Cancel your active memberships.",
+    "operationId": "cancel_my_membership_api_v1_memberships_me_cancel_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MembershipResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/memberships/me/renew": {
+   "post": {
+    "tags": [
+     "memberships"
+    ],
+    "summary": "Renew My Membership",
+    "description": "Create Checkout for membership renewal.",
+    "operationId": "renew_my_membership_api_v1_memberships_me_renew_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PurchaseResponse"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/notifications/stream": {
+   "get": {
+    "tags": [
+     "notifications"
+    ],
+    "summary": "Stream Notifications",
+    "description": "Stream unread and live notifications for the signed-in member.",
+    "operationId": "stream_notifications_api_v1_notifications_stream_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "text/event-stream": {
+        "itemSchema": {
+         "type": "object",
+         "properties": {
+          "data": {
+           "type": "string"
+          },
+          "event": {
+           "type": "string"
+          },
+          "id": {
+           "type": "string"
+          },
+          "retry": {
+           "type": "integer",
+           "minimum": 0
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/notifications/{notification_id}/read": {
+   "patch": {
+    "tags": [
+     "notifications"
+    ],
+    "summary": "Mark Notification Read",
+    "description": "Mark one of your notifications as read.",
+    "operationId": "mark_notification_read_api_v1_notifications__notification_id__read_patch",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "notification_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Notification Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NotificationResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/payments/stripe/webhook": {
+   "post": {
+    "tags": [
+     "payments"
+    ],
+    "summary": "Stripe Webhook",
+    "description": "Process verified Stripe Checkout events.",
+    "operationId": "stripe_webhook_api_v1_payments_stripe_webhook_post",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object",
+         "title": "Response Stripe Webhook Api V1 Payments Stripe Webhook Post"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sessions": {
+   "post": {
+    "tags": [
+     "sessions"
+    ],
+    "summary": "Create Session",
+    "description": "Create a timetable session.",
+    "operationId": "create_session_api_v1_sessions_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateSessionRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SessionResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "tags": [
+     "sessions"
+    ],
+    "summary": "List Upcoming Sessions",
+    "description": "List upcoming timetable sessions.",
+    "operationId": "list_upcoming_sessions_api_v1_sessions_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "name": "direction",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/CursorDirection",
+       "default": "next"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CursorResponse_SessionResponse_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/sessions/equipment-slots": {
+   "post": {
+    "tags": [
+     "sessions"
+    ],
+    "summary": "Generate Equipment Slots",
+    "description": "Generate available equipment slots for one unit.",
+    "operationId": "generate_equipment_slots_api_v1_sessions_equipment_slots_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GenerateEquipmentSlotsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SessionResponse"
+         },
+         "type": "array",
+         "title": "Response Generate Equipment Slots Api V1 Sessions Equipment Slots Post"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/bookings": {
+   "post": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Create Booking",
+    "description": "Book a timetable session.",
+    "operationId": "create_booking_api_v1_bookings_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateBookingRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BookingResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/bookings/waitlist/me": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "List My Waitlist Entries",
+    "description": "List your waitlist entries.",
+    "operationId": "list_my_waitlist_entries_api_v1_bookings_waitlist_me_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "name": "direction",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/CursorDirection",
+       "default": "next"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CursorResponse_SessionWaitlistResponse_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/bookings/waitlist/{entry_id}/accept": {
+   "post": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Accept Waitlist Offer",
+    "description": "Accept an offered waitlist place.",
+    "operationId": "accept_waitlist_offer_api_v1_bookings_waitlist__entry_id__accept_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "entry_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Entry Id"
+      }
+     }
+    ],
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BookingResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/bookings/me": {
+   "get": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "List My Bookings",
+    "description": "List your bookings.",
+    "operationId": "list_my_bookings_api_v1_bookings_me_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "cursor",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Cursor"
+      }
+     },
+     {
+      "name": "direction",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/CursorDirection",
+       "default": "next"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CursorResponse_BookingResponse_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/bookings/{booking_id}/check-in": {
+   "post": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Check In To Booking",
+    "description": "Check in to a booking.",
+    "operationId": "check_in_to_booking_api_v1_bookings__booking_id__check_in_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "booking_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Booking Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BookingResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/bookings/{booking_id}": {
+   "delete": {
+    "tags": [
+     "bookings"
+    ],
+    "summary": "Cancel Booking",
+    "description": "Cancel one of your bookings.",
+    "operationId": "cancel_booking_api_v1_bookings__booking_id__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "booking_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Booking Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BookingResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/access/check-in": {
+   "post": {
+    "tags": [
+     "access"
+    ],
+    "summary": "Check In",
+    "description": "Check a member into a gym zone.",
+    "operationId": "check_in_api_v1_access_check_in_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CheckInRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccessLogResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/access/manual-check-in": {
+   "post": {
+    "tags": [
+     "access"
+    ],
+    "summary": "Manual Check In",
+    "description": "Record a staff-authorized manual check-in.",
+    "operationId": "manual_check_in_api_v1_access_manual_check_in_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ManualCheckInRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccessLogResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/access/check-out": {
+   "post": {
+    "tags": [
+     "access"
+    ],
+    "summary": "Check Out",
+    "description": "Check a member out of a gym zone.",
+    "operationId": "check_out_api_v1_access_check_out_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CheckInRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccessLogResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/access/occupancy": {
+   "get": {
+    "tags": [
+     "access"
+    ],
+    "summary": "Current Occupancy",
+    "description": "Show current zone occupancy for staff.",
+    "operationId": "current_occupancy_api_v1_access_occupancy_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "integer"
+         },
+         "type": "object",
+         "title": "Response Current Occupancy Api V1 Access Occupancy Get"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ]
+   }
+  },
+  "/api/v1/access/device-check-in": {
+   "post": {
+    "tags": [
+     "access"
+    ],
+    "summary": "Device Check In",
+    "description": "Record a trusted scanner check-in.",
+    "operationId": "device_check_in_api_v1_access_device_check_in_post",
+    "parameters": [
+     {
+      "name": "x-device-key",
+      "in": "header",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Device-Key"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DeviceCheckInRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AccessLogResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/access/waitlist/{zone}": {
+   "get": {
+    "tags": [
+     "access"
+    ],
+    "summary": "My Waitlist Position",
+    "description": "Get your zone waitlist position.",
+    "operationId": "my_waitlist_position_api_v1_access_waitlist__zone__get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "zone",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/AccessZone"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WaitlistPositionResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "delete": {
+    "tags": [
+     "access"
+    ],
+    "summary": "Leave Waitlist",
+    "description": "Leave a zone waitlist.",
+    "operationId": "leave_waitlist_api_v1_access_waitlist__zone__delete",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "zone",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/AccessZone"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/equipment": {
+   "get": {
+    "tags": [
+     "equipment"
+    ],
+    "summary": "List Units",
+    "description": "List equipment units.",
+    "operationId": "list_units_api_v1_equipment_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "equipment_type",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Equipment Type"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1,
+       "title": "Page"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PageResponse_EquipmentUnitResponse_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "equipment"
+    ],
+    "summary": "Register Unit",
+    "description": "Register an equipment unit.",
+    "operationId": "register_unit_api_v1_equipment_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RegisterUnitRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EquipmentUnitResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/equipment/{unit_id}/faults": {
+   "post": {
+    "tags": [
+     "equipment"
+    ],
+    "summary": "Report Fault",
+    "description": "Report an equipment fault.",
+    "operationId": "report_fault_api_v1_equipment__unit_id__faults_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "unit_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Unit Id"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReportFaultRequest"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaultResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/equipment/faults": {
+   "get": {
+    "tags": [
+     "equipment"
+    ],
+    "summary": "List Faults",
+    "description": "List reported equipment faults.",
+    "operationId": "list_faults_api_v1_equipment_faults_get",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "$ref": "#/components/schemas/FaultStatus"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "name": "page",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "default": 1,
+       "title": "Page"
+      }
+     },
+     {
+      "name": "limit",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "integer",
+       "maximum": 100,
+       "minimum": 1,
+       "default": 20,
+       "title": "Limit"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PageResponse_FaultResponse_"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/equipment/faults/{fault_id}/confirm": {
+   "post": {
+    "tags": [
+     "equipment"
+    ],
+    "summary": "Confirm Fault",
+    "description": "Confirm a fault and handle affected slots.",
+    "operationId": "confirm_fault_api_v1_equipment_faults__fault_id__confirm_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "fault_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Fault Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConfirmFaultResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/equipment/faults/{fault_id}/dismiss": {
+   "post": {
+    "tags": [
+     "equipment"
+    ],
+    "summary": "Dismiss Fault",
+    "description": "Dismiss a reported equipment fault.",
+    "operationId": "dismiss_fault_api_v1_equipment_faults__fault_id__dismiss_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "fault_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Fault Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaultResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/api/v1/equipment/faults/{fault_id}/resolve": {
+   "post": {
+    "tags": [
+     "equipment"
+    ],
+    "summary": "Resolve Fault",
+    "description": "Resolve a confirmed equipment fault.",
+    "operationId": "resolve_fault_api_v1_equipment_faults__fault_id__resolve_post",
+    "security": [
+     {
+      "HTTPBearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "fault_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "title": "Fault Id"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FaultResponse"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Validation Error",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/health": {
+   "get": {
+    "tags": [
+     "health"
+    ],
+    "summary": "Health Check",
+    "description": "Report whether required infrastructure is reachable.",
+    "operationId": "health_check_health_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response",
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "type": "object",
+         "title": "Response Health Check Health Get"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "AccessLogResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "member_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Member Id"
+     },
+     "event": {
+      "type": "string",
+      "title": "Event"
+     },
+     "zone": {
+      "type": "string",
+      "title": "Zone"
+     },
+     "source": {
+      "type": "string",
+      "title": "Source"
+     },
+     "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Occurred At"
+     },
+     "performed_by_staff_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Performed By Staff Id"
+     },
+     "staff_reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Staff Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "member_id",
+     "event",
+     "zone",
+     "source",
+     "occurred_at"
+    ],
+    "title": "AccessLogResponse"
+   },
+   "AccessZone": {
+    "type": "string",
+    "enum": [
+     "gym_floor",
+     "vip_sauna",
+     "vip_massage",
+     "vip_cold_plunge"
+    ],
+    "title": "AccessZone"
+   },
+   "BiometricImageResponse": {
+    "properties": {
+     "image_key": {
+      "type": "string",
+      "title": "Image Key"
+     },
+     "content_type": {
+      "type": "string",
+      "title": "Content Type"
+     },
+     "uploaded_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Uploaded At"
+     },
+     "template_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Template Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "image_key",
+     "content_type",
+     "uploaded_at",
+     "template_id"
+    ],
+    "title": "BiometricImageResponse"
+   },
+   "Body_upload_biometric_image_api_v1_members_me_biometric_image_post": {
+    "properties": {
+     "image": {
+      "type": "string",
+      "contentMediaType": "application/octet-stream",
+      "title": "Image"
+     }
+    },
+    "type": "object",
+    "required": [
+     "image"
+    ],
+    "title": "Body_upload_biometric_image_api_v1_members_me_biometric_image_post"
+   },
+   "BookingResourceType": {
+    "type": "string",
+    "enum": [
+     "class",
+     "pool",
+     "personal_training",
+     "equipment"
+    ],
+    "title": "BookingResourceType"
+   },
+   "BookingResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "timetable_session_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Timetable Session Id"
+     },
+     "resource_name": {
+      "type": "string",
+      "title": "Resource Name"
+     },
+     "resource_type": {
+      "$ref": "#/components/schemas/BookingResourceType"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "ends_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ends At"
+     },
+     "status": {
+      "$ref": "#/components/schemas/BookingStatus"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "timetable_session_id",
+     "resource_name",
+     "resource_type",
+     "starts_at",
+     "ends_at",
+     "status"
+    ],
+    "title": "BookingResponse"
+   },
+   "BookingStatus": {
+    "type": "string",
+    "enum": [
+     "confirmed",
+     "cancelled",
+     "checked_in",
+     "no_show"
+    ],
+    "title": "BookingStatus"
+   },
+   "CancelledBookingResponse": {
+    "properties": {
+     "booking_id": {
+      "type": "integer",
+      "title": "Booking Id"
+     },
+     "session_id": {
+      "type": "integer",
+      "title": "Session Id"
+     },
+     "member_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Member Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "booking_id",
+     "session_id",
+     "member_id"
+    ],
+    "title": "CancelledBookingResponse"
+   },
+   "CheckInRequest": {
+    "properties": {
+     "member_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Member Id"
+     },
+     "zone": {
+      "$ref": "#/components/schemas/AccessZone",
+      "default": "gym_floor"
+     }
+    },
+    "type": "object",
+    "title": "CheckInRequest"
+   },
+   "ConfirmFaultResponse": {
+    "properties": {
+     "fault": {
+      "$ref": "#/components/schemas/FaultResponse"
+     },
+     "moved_slots": {
+      "items": {
+       "$ref": "#/components/schemas/MovedSlotResponse"
+      },
+      "type": "array",
+      "title": "Moved Slots"
+     },
+     "cancelled_bookings": {
+      "items": {
+       "$ref": "#/components/schemas/CancelledBookingResponse"
+      },
+      "type": "array",
+      "title": "Cancelled Bookings"
+     }
+    },
+    "type": "object",
+    "required": [
+     "fault",
+     "moved_slots",
+     "cancelled_bookings"
+    ],
+    "title": "ConfirmFaultResponse",
+    "description": "The confirmed fault and every member whose future slot moved or was cancelled."
+   },
+   "CreateBookingRequest": {
+    "properties": {
+     "timetable_session_id": {
+      "type": "integer",
+      "title": "Timetable Session Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "timetable_session_id"
+    ],
+    "title": "CreateBookingRequest"
+   },
+   "CreatePlanRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "price_minor": {
+      "type": "integer",
+      "maximum": 1000000.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Price Minor"
+     },
+     "currency": {
+      "type": "string",
+      "enum": [
+       "EUR",
+       "GBP",
+       "USD"
+      ],
+      "title": "Currency",
+      "default": "EUR"
+     },
+     "duration_days": {
+      "type": "integer",
+      "maximum": 3650.0,
+      "exclusiveMinimum": 0.0,
+      "title": "Duration Days",
+      "default": 30
+     },
+     "booking_window_days": {
+      "type": "integer",
+      "maximum": 365.0,
+      "minimum": 0.0,
+      "title": "Booking Window Days"
+     },
+     "weekly_booking_limit": {
+      "type": "integer",
+      "maximum": 1000.0,
+      "minimum": 0.0,
+      "title": "Weekly Booking Limit"
+     },
+     "entitlements": {
+      "items": {
+       "$ref": "#/components/schemas/MembershipEntitlement"
+      },
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "title": "Entitlements"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "price_minor",
+     "booking_window_days",
+     "weekly_booking_limit",
+     "entitlements"
+    ],
+    "title": "CreatePlanRequest"
+   },
+   "CreateSessionRequest": {
+    "properties": {
+     "resource_name": {
+      "type": "string",
+      "maxLength": 150,
+      "minLength": 1,
+      "title": "Resource Name"
+     },
+     "resource_type": {
+      "$ref": "#/components/schemas/BookingResourceType"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "ends_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ends At"
+     },
+     "capacity": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Capacity"
+     },
+     "station_count": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Station Count"
+     },
+     "equipment_unit_id": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Equipment Unit Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "resource_name",
+     "resource_type",
+     "starts_at",
+     "ends_at",
+     "capacity"
+    ],
+    "title": "CreateSessionRequest"
+   },
+   "CursorDirection": {
+    "type": "string",
+    "enum": [
+     "next",
+     "previous"
+    ],
+    "title": "CursorDirection"
+   },
+   "CursorMeta": {
+    "properties": {
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "next_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Cursor"
+     },
+     "previous_cursor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Previous Cursor"
+     },
+     "has_next": {
+      "type": "boolean",
+      "title": "Has Next"
+     },
+     "has_previous": {
+      "type": "boolean",
+      "title": "Has Previous"
+     }
+    },
+    "type": "object",
+    "required": [
+     "limit",
+     "next_cursor",
+     "previous_cursor",
+     "has_next",
+     "has_previous"
+    ],
+    "title": "CursorMeta"
+   },
+   "CursorResponse_BookingResponse_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/BookingResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/CursorMeta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "meta"
+    ],
+    "title": "CursorResponse[BookingResponse]"
+   },
+   "CursorResponse_MembershipResponse_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/MembershipResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/CursorMeta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "meta"
+    ],
+    "title": "CursorResponse[MembershipResponse]"
+   },
+   "CursorResponse_SessionResponse_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SessionResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/CursorMeta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "meta"
+    ],
+    "title": "CursorResponse[SessionResponse]"
+   },
+   "CursorResponse_SessionWaitlistResponse_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/SessionWaitlistResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/CursorMeta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "meta"
+    ],
+    "title": "CursorResponse[SessionWaitlistResponse]"
+   },
+   "DeviceCheckInRequest": {
+    "properties": {
+     "template_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Template Id"
+     },
+     "confidence": {
+      "type": "number",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Confidence"
+     }
+    },
+    "type": "object",
+    "required": [
+     "template_id",
+     "confidence"
+    ],
+    "title": "DeviceCheckInRequest",
+    "description": "Sent by a door scanner after it has recognised a member's face."
+   },
+   "EquipmentUnitResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "equipment_type": {
+      "type": "string",
+      "title": "Equipment Type"
+     },
+     "zone": {
+      "type": "string",
+      "title": "Zone"
+     },
+     "in_service": {
+      "type": "boolean",
+      "title": "In Service"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "equipment_type",
+     "zone",
+     "in_service"
+    ],
+    "title": "EquipmentUnitResponse"
+   },
+   "FaultResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "unit_id": {
+      "type": "integer",
+      "title": "Unit Id"
+     },
+     "reported_by_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Reported By Id"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description"
+     },
+     "status": {
+      "$ref": "#/components/schemas/FaultStatus"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "reviewed_by_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed By Id"
+     },
+     "reviewed_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reviewed At"
+     },
+     "resolved_by_id": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "uuid"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved By Id"
+     },
+     "resolved_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Resolved At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "unit_id",
+     "reported_by_id",
+     "description",
+     "status",
+     "created_at",
+     "reviewed_by_id",
+     "reviewed_at",
+     "resolved_by_id",
+     "resolved_at"
+    ],
+    "title": "FaultResponse"
+   },
+   "FaultStatus": {
+    "type": "string",
+    "enum": [
+     "reported",
+     "confirmed",
+     "dismissed",
+     "resolved"
+    ],
+    "title": "FaultStatus"
+   },
+   "GenerateEquipmentSlotsRequest": {
+    "properties": {
+     "equipment_unit_id": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Equipment Unit Id"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "ends_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ends At"
+     },
+     "slot_minutes": {
+      "type": "integer",
+      "maximum": 240.0,
+      "minimum": 15.0,
+      "title": "Slot Minutes"
+     }
+    },
+    "type": "object",
+    "required": [
+     "equipment_unit_id",
+     "starts_at",
+     "ends_at",
+     "slot_minutes"
+    ],
+    "title": "GenerateEquipmentSlotsRequest"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "type": "array",
+      "title": "Detail"
+     }
+    },
+    "type": "object",
+    "title": "HTTPValidationError"
+   },
+   "LoginRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 12,
+      "title": "Password"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password"
+    ],
+    "title": "LoginRequest"
+   },
+   "ManualCheckInRequest": {
+    "properties": {
+     "member_id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Member Id"
+     },
+     "zone": {
+      "$ref": "#/components/schemas/AccessZone",
+      "default": "gym_floor"
+     },
+     "reason": {
+      "type": "string",
+      "maxLength": 255,
+      "minLength": 3,
+      "title": "Reason"
+     }
+    },
+    "type": "object",
+    "required": [
+     "member_id",
+     "reason"
+    ],
+    "title": "ManualCheckInRequest",
+    "description": "Sent by staff after they have verified the member's identity themselves."
+   },
+   "MembershipEntitlement": {
+    "type": "string",
+    "enum": [
+     "gym_floor_access",
+     "class_booking",
+     "pool_booking",
+     "refreshments",
+     "personal_training",
+     "training_plans",
+     "vip_area_access"
+    ],
+    "title": "MembershipEntitlement"
+   },
+   "MembershipResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "plan_id": {
+      "type": "integer",
+      "title": "Plan Id"
+     },
+     "status": {
+      "$ref": "#/components/schemas/MembershipStatus"
+     },
+     "starts_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Starts On"
+     },
+     "ends_on": {
+      "type": "string",
+      "format": "date",
+      "title": "Ends On"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "plan_id",
+     "status",
+     "starts_on",
+     "ends_on"
+    ],
+    "title": "MembershipResponse"
+   },
+   "MembershipStatus": {
+    "type": "string",
+    "enum": [
+     "active",
+     "expired",
+     "pending",
+     "cancelled"
+    ],
+    "title": "MembershipStatus"
+   },
+   "MovedSlotResponse": {
+    "properties": {
+     "session_id": {
+      "type": "integer",
+      "title": "Session Id"
+     },
+     "from_unit": {
+      "type": "string",
+      "title": "From Unit"
+     },
+     "to_unit": {
+      "type": "string",
+      "title": "To Unit"
+     },
+     "member_ids": {
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "type": "array",
+      "title": "Member Ids"
+     }
+    },
+    "type": "object",
+    "required": [
+     "session_id",
+     "from_unit",
+     "to_unit",
+     "member_ids"
+    ],
+    "title": "MovedSlotResponse"
+   },
+   "NotificationResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "event_type": {
+      "$ref": "#/components/schemas/NotificationType"
+     },
+     "payload": {
+      "additionalProperties": true,
+      "type": "object",
+      "title": "Payload"
+     },
+     "is_read": {
+      "type": "boolean",
+      "title": "Is Read"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     },
+     "read_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Read At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "event_type",
+     "payload",
+     "is_read",
+     "created_at",
+     "read_at"
+    ],
+    "title": "NotificationResponse"
+   },
+   "NotificationType": {
+    "type": "string",
+    "enum": [
+     "booking.confirmed",
+     "booking.cancelled",
+     "waitlist.offer_created",
+     "membership.payment_confirmed",
+     "membership.cancelled",
+     "membership.renewed"
+    ],
+    "title": "NotificationType"
+   },
+   "PageMeta": {
+    "properties": {
+     "page": {
+      "type": "integer",
+      "title": "Page"
+     },
+     "limit": {
+      "type": "integer",
+      "title": "Limit"
+     },
+     "total_pages": {
+      "type": "integer",
+      "title": "Total Pages"
+     },
+     "total_count": {
+      "type": "integer",
+      "title": "Total Count"
+     }
+    },
+    "type": "object",
+    "required": [
+     "page",
+     "limit",
+     "total_pages",
+     "total_count"
+    ],
+    "title": "PageMeta"
+   },
+   "PageResponse_EquipmentUnitResponse_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/EquipmentUnitResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PageMeta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "meta"
+    ],
+    "title": "PageResponse[EquipmentUnitResponse]"
+   },
+   "PageResponse_FaultResponse_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/FaultResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PageMeta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "meta"
+    ],
+    "title": "PageResponse[FaultResponse]"
+   },
+   "PageResponse_PlanResponse_": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/PlanResponse"
+      },
+      "type": "array",
+      "title": "Items"
+     },
+     "meta": {
+      "$ref": "#/components/schemas/PageMeta"
+     }
+    },
+    "type": "object",
+    "required": [
+     "items",
+     "meta"
+    ],
+    "title": "PageResponse[PlanResponse]"
+   },
+   "PlanResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "name": {
+      "type": "string",
+      "title": "Name"
+     },
+     "price_minor": {
+      "type": "integer",
+      "title": "Price Minor"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "duration_days": {
+      "type": "integer",
+      "title": "Duration Days"
+     },
+     "booking_window_days": {
+      "type": "integer",
+      "title": "Booking Window Days"
+     },
+     "weekly_booking_limit": {
+      "type": "integer",
+      "title": "Weekly Booking Limit"
+     },
+     "is_active": {
+      "type": "boolean",
+      "title": "Is Active"
+     },
+     "entitlements": {
+      "items": {
+       "$ref": "#/components/schemas/MembershipEntitlement"
+      },
+      "type": "array",
+      "title": "Entitlements"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "price_minor",
+     "currency",
+     "duration_days",
+     "booking_window_days",
+     "weekly_booking_limit",
+     "is_active",
+     "entitlements"
+    ],
+    "title": "PlanResponse"
+   },
+   "PurchaseRequest": {
+    "properties": {
+     "plan_id": {
+      "type": "integer",
+      "exclusiveMinimum": 0.0,
+      "title": "Plan Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "plan_id"
+    ],
+    "title": "PurchaseRequest"
+   },
+   "PurchaseResponse": {
+    "properties": {
+     "membership": {
+      "$ref": "#/components/schemas/MembershipResponse"
+     },
+     "plan_name": {
+      "type": "string",
+      "title": "Plan Name"
+     },
+     "amount_minor": {
+      "type": "integer",
+      "title": "Amount Minor"
+     },
+     "currency": {
+      "type": "string",
+      "title": "Currency"
+     },
+     "payment_reference": {
+      "type": "string",
+      "title": "Payment Reference"
+     },
+     "checkout_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Checkout Url"
+     }
+    },
+    "type": "object",
+    "required": [
+     "membership",
+     "plan_name",
+     "amount_minor",
+     "currency",
+     "payment_reference",
+     "checkout_url"
+    ],
+    "title": "PurchaseResponse"
+   },
+   "RefreshRequest": {
+    "properties": {
+     "refresh_token": {
+      "type": "string",
+      "title": "Refresh Token"
+     }
+    },
+    "type": "object",
+    "required": [
+     "refresh_token"
+    ],
+    "title": "RefreshRequest"
+   },
+   "RegisterRequest": {
+    "properties": {
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "password": {
+      "type": "string",
+      "maxLength": 128,
+      "minLength": 12,
+      "title": "Password"
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "phone": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 30
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Phone"
+     }
+    },
+    "type": "object",
+    "required": [
+     "email",
+     "password",
+     "name"
+    ],
+    "title": "RegisterRequest"
+   },
+   "RegisterUnitRequest": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "maxLength": 150,
+      "minLength": 1,
+      "title": "Name"
+     },
+     "equipment_type": {
+      "type": "string",
+      "maxLength": 50,
+      "minLength": 1,
+      "title": "Equipment Type"
+     },
+     "zone": {
+      "type": "string",
+      "maxLength": 100,
+      "minLength": 1,
+      "title": "Zone",
+      "default": "gym_floor"
+     }
+    },
+    "type": "object",
+    "required": [
+     "name",
+     "equipment_type"
+    ],
+    "title": "RegisterUnitRequest"
+   },
+   "ReportFaultRequest": {
+    "properties": {
+     "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 3,
+      "title": "Description"
+     }
+    },
+    "type": "object",
+    "required": [
+     "description"
+    ],
+    "title": "ReportFaultRequest"
+   },
+   "SessionResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "resource_name": {
+      "type": "string",
+      "title": "Resource Name"
+     },
+     "resource_type": {
+      "$ref": "#/components/schemas/BookingResourceType"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "ends_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Ends At"
+     },
+     "capacity": {
+      "type": "integer",
+      "title": "Capacity"
+     },
+     "allocated_count": {
+      "type": "integer",
+      "title": "Allocated Count"
+     },
+     "spots_left": {
+      "type": "integer",
+      "title": "Spots Left"
+     },
+     "station_count": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Station Count"
+     },
+     "equipment_unit_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Equipment Unit Id"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "resource_name",
+     "resource_type",
+     "starts_at",
+     "ends_at",
+     "capacity",
+     "allocated_count",
+     "spots_left",
+     "station_count",
+     "equipment_unit_id"
+    ],
+    "title": "SessionResponse"
+   },
+   "SessionWaitlistResponse": {
+    "properties": {
+     "id": {
+      "type": "integer",
+      "title": "Id"
+     },
+     "session_id": {
+      "type": "integer",
+      "title": "Session Id"
+     },
+     "resource_name": {
+      "type": "string",
+      "title": "Resource Name"
+     },
+     "starts_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Starts At"
+     },
+     "status": {
+      "$ref": "#/components/schemas/WaitlistStatus"
+     },
+     "offered_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offered At"
+     },
+     "offer_expires_at": {
+      "anyOf": [
+       {
+        "type": "string",
+        "format": "date-time"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Offer Expires At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "session_id",
+     "resource_name",
+     "starts_at",
+     "status",
+     "offered_at",
+     "offer_expires_at"
+    ],
+    "title": "SessionWaitlistResponse"
+   },
+   "TokenResponse": {
+    "properties": {
+     "access_token": {
+      "type": "string",
+      "title": "Access Token"
+     },
+     "refresh_token": {
+      "type": "string",
+      "title": "Refresh Token"
+     },
+     "token_type": {
+      "type": "string",
+      "title": "Token Type",
+      "default": "bearer"
+     }
+    },
+    "type": "object",
+    "required": [
+     "access_token",
+     "refresh_token"
+    ],
+    "title": "TokenResponse"
+   },
+   "UpdatePlanRequest": {
+    "properties": {
+     "name": {
+      "anyOf": [
+       {
+        "type": "string",
+        "maxLength": 100,
+        "minLength": 1
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "price_minor": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000000.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Price Minor"
+     },
+     "currency": {
+      "anyOf": [
+       {
+        "type": "string",
+        "enum": [
+         "EUR",
+         "GBP",
+         "USD"
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Currency"
+     },
+     "duration_days": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 3650.0,
+        "exclusiveMinimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration Days"
+     },
+     "booking_window_days": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 365.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Booking Window Days"
+     },
+     "weekly_booking_limit": {
+      "anyOf": [
+       {
+        "type": "integer",
+        "maximum": 1000.0,
+        "minimum": 0.0
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Weekly Booking Limit"
+     },
+     "entitlements": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/MembershipEntitlement"
+        },
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Entitlements"
+     },
+     "is_active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Is Active"
+     }
+    },
+    "type": "object",
+    "title": "UpdatePlanRequest",
+    "description": "Only the fields sent are changed; entitlements, when sent, replace the plan's set."
+   },
+   "UserResponse": {
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "title": "Id"
+     },
+     "email": {
+      "type": "string",
+      "title": "Email"
+     },
+     "role": {
+      "$ref": "#/components/schemas/UserRole"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Created At"
+     }
+    },
+    "type": "object",
+    "required": [
+     "id",
+     "email",
+     "role",
+     "created_at"
+    ],
+    "title": "UserResponse"
+   },
+   "UserRole": {
+    "type": "string",
+    "enum": [
+     "member",
+     "staff",
+     "manager"
+    ],
+    "title": "UserRole"
+   },
+   "ValidationError": {
+    "properties": {
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "type": "array",
+      "title": "Location"
+     },
+     "msg": {
+      "type": "string",
+      "title": "Message"
+     },
+     "type": {
+      "type": "string",
+      "title": "Error Type"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "ctx": {
+      "type": "object",
+      "title": "Context"
+     }
+    },
+    "type": "object",
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError"
+   },
+   "WaitlistPositionResponse": {
+    "properties": {
+     "zone": {
+      "$ref": "#/components/schemas/AccessZone"
+     },
+     "position": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Position"
+     }
+    },
+    "type": "object",
+    "required": [
+     "zone",
+     "position"
+    ],
+    "title": "WaitlistPositionResponse"
+   },
+   "WaitlistStatus": {
+    "type": "string",
+    "enum": [
+     "waiting",
+     "offered",
+     "accepted",
+     "expired"
+    ],
+    "title": "WaitlistStatus"
+   }
+  },
+  "securitySchemes": {
+   "HTTPBearer": {
+    "type": "http",
+    "scheme": "bearer"
+   }
+  }
+ }
+}

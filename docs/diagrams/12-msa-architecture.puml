@@ -1,0 +1,63 @@
+@startdot
+digraph Architecture {
+  graph [rankdir=TB, bgcolor="white", nodesep=.20, ranksep=.25, pad=.06, splines=polyline, dpi=220]
+  node [shape=box, fontname="Helvetica", fontsize=13, margin="0.08,0.05", color="#333333"]
+  edge [fontname="Helvetica", fontsize=11, arrowsize=.65, color="#333333"]
+
+  clients [label="Swagger / Postman"]
+  scanner [label="Face scanner"]
+  stripe [label="Stripe"]
+  gateway [style=filled, fillcolor="#eeeeee", label="Nginx gateway   /api/v1\nSSE buffering off · /internal excluded"]
+  {rank=same; clients; scanner; stripe}
+  clients -> gateway [label="JWT"]
+  scanner -> gateway [label="device key"]
+  stripe -> gateway [label="signed webhook"]
+
+  subgraph cluster_services {
+    label=""; heading [shape=plaintext,fontname="Helvetica-Bold",label="Service\ncontainers"]; fontname="Helvetica-Bold"; fontsize=13; color="#888888"
+    id [label="identity\n/auth, /members\nPhoto checks: Chain of\nResponsibility"]
+    mem [label="membership\n/memberships, /payments\nState · Factory Method"]
+    bk [label="booking\n/sessions, /bookings\nEligibility chain · Builder\nScheduled jobs"]
+    ac [label="access\n/access\nStrategy"]
+    eq [label="equipment\n/equipment\nUnits and faults"]
+    nt [label="notification\n/notifications\nObserver · SSE"]
+    {rank=same; heading; ac; bk; mem; id; eq; nt}
+    heading -> ac -> bk -> mem -> id -> eq -> nt [style=invis, weight=40]
+  }
+  gateway -> id [lhead=cluster_services,label="HTTP by route"]
+  mem -> stripe [label="Checkout",constraint=false]
+  bk:e -> mem:w [style=dashed,label="/internal HTTP\nX-Internal-Token",constraint=false]
+
+  redis [style=filled, fillcolor="#f4f4f4", label="Redis · snapshots and live state\nMembership writes current:{user} and plan:{plan}\nIdentity writes user:{id} and template:{id}\nAccess: occupancy and VIP queues\nNotification: notify:user:{id} Pub/Sub"]
+  streams [style=filled,fillcolor="#f4f4f4",label="Redis Streams\nSame Redis instance"]
+  catalog [shape=plain,label=<
+    <TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">
+    <TR><TD ALIGN="LEFT" BGCOLOR="#eeeeee"><B>Stream</B></TD><TD ALIGN="LEFT" BGCOLOR="#eeeeee"><B>Events</B></TD></TR>
+    <TR><TD ALIGN="LEFT">events:identity</TD><TD ALIGN="LEFT">UserRegistered, BiometricEnrolled</TD></TR>
+    <TR><TD ALIGN="LEFT">events:membership</TD><TD ALIGN="LEFT">MembershipActivated, MembershipRenewed,<BR ALIGN="LEFT"/>MembershipCancelled, PaymentFailed, PlanChanged</TD></TR>
+    <TR><TD ALIGN="LEFT">events:booking</TD><TD ALIGN="LEFT">BookingConfirmed, BookingCancelled, WaitlistOffered</TD></TR>
+    <TR><TD ALIGN="LEFT">events:equipment</TD><TD ALIGN="LEFT">UnitRegistered, FaultConfirmed, UnitRepaired</TD></TR>
+    </TABLE>>]
+  {rank=same; redis; streams; catalog}
+  redis -> streams -> catalog [style=invis,weight=30]
+  ac -> redis [style=dotted,label="identity:user, identity:template,\nmembership:current (planned)"]
+  bk -> redis [style=dotted,label="membership:current"]
+  id -> streams [style=dashed]
+  mem -> streams [style=dashed]
+  eq -> streams [style=dashed]
+  bk -> streams [style=dashed]
+  streams -> bk [style=dashed,label="equipment events",constraint=false]
+  streams -> nt [style=dashed,label="membership + booking",constraint=false]
+
+  pg [label="PostgreSQL · one server\nPrivate database bfs_<service> per container\nBooking projects units into equipment_units.\nFaultConfirmed moves or cancels affected slots."]
+  note [shape=note,label="Shared package: auth (local HS256 JWT checks), settings,\nevent bus, snapshots and testing. One group per consumer;\nat-least-once delivery. Five failures → events:dead."]
+  key [label="Solid    HTTP / SQL\lDashed    Event or internal HTTP\lDotted    Snapshot read\l"]
+  {rank=same; gateway; pg}
+  {rank=same; note; key}
+  pg -> eq [dir=back,lhead=cluster_services,label="SQL"]
+
+  streams -> note [style=invis]
+  catalog -> key [style=invis]
+  compound=true
+}
+@enddot
