@@ -17,7 +17,7 @@ from app.models.bookings import (
     WaitlistStatus,
 )
 from app.models.facilities import EquipmentUnit
-from app.models.notifications import NotificationType
+from app.modules.bookings.events import BookingEvent
 from app.models.timetable_sessions import TimetableSession
 from app.modules.bookings.builder import BookingContextBuilder
 from app.modules.bookings.eligibility import (
@@ -129,7 +129,7 @@ class BookingService:
         booking = await self._booking_row(session, user_id, timetable_session, context.bookings)
         self._confirm(booking, timetable_session)
         await self._record_booking(
-            session, pending_notifications, booking, NotificationType.BOOKING_CONFIRMED
+            session, pending_notifications, booking, BookingEvent.CONFIRMED
         )
         return booking
 
@@ -264,7 +264,7 @@ class BookingService:
             session,
             pending_notifications,
             entry.user_id,
-            NotificationType.WAITLIST_OFFER_CREATED,
+            BookingEvent.WAITLIST_OFFERED,
             {
                 "waitlist_entry_id": entry.id,
                 "timetable_session_id": timetable_session.id,
@@ -328,7 +328,7 @@ class BookingService:
         self._confirm(booking, timetable_session)
         entry.status = WaitlistStatus.ACCEPTED
         await self._record_booking(
-            session, pending_notifications, booking, NotificationType.BOOKING_CONFIRMED
+            session, pending_notifications, booking, BookingEvent.CONFIRMED
         )
         return booking
 
@@ -503,7 +503,7 @@ class BookingService:
             )
         booking.status = BookingStatus.CANCELLED
         await self._record_booking(
-            session, pending_notifications, booking, NotificationType.BOOKING_CANCELLED
+            session, pending_notifications, booking, BookingEvent.CANCELLED
         )
         return booking
 
@@ -520,7 +520,7 @@ class BookingService:
         session: AsyncSession,
         pending_notifications: list,
         booking: Booking,
-        event_type: NotificationType,
+        event_type: BookingEvent,
     ) -> None:
         await session.flush()
         await self._record(
@@ -542,7 +542,7 @@ class BookingService:
         session: AsyncSession,
         pending_notifications: list,
         user_id: UUID,
-        event_type: NotificationType,
+        event_type: BookingEvent,
         payload: dict[str, object],
     ) -> None:
         if self.notifications is not None:
