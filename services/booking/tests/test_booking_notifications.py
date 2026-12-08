@@ -7,6 +7,8 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
+from redis.exceptions import RedisError
+
 from app.models.bookings import Booking, BookingResourceType
 from app.modules.bookings.events import BOOKING_STREAM, BookingEventPublisher
 from app.modules.bookings.service import BookingService
@@ -70,6 +72,21 @@ class BookingEventTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(json.loads(fields[1]["data"]), {"booking_id": 2})
         # Every event gets its own id, so notification can ignore a duplicate delivery.
         self.assertNotEqual(fields[0]["id"], fields[1]["id"])
+
+    async def test_redis_failure_is_logged_and_does_not_stop_later_events(self) -> None:
+        redis = MagicMock()
+        redis.xadd = AsyncMock(side_effect=[RedisError("down"), "2-0"])
+
+        with self.assertLogs("app.modules.bookings.events", level="ERROR"):
+            await BookingEventPublisher(redis).publish_many(
+                [
+                    ("BookingConfirmed", {"booking_id": 1}),
+                    ("BookingCancelled", {"booking_id": 2}),
+                ]
+            )
+
+        # The booking is already committed, so the caller must not see an error.
+        self.assertEqual(redis.xadd.await_count, 2)
 
 
 if __name__ == "__main__":

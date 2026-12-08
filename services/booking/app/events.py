@@ -4,8 +4,12 @@ Equipment publishes on its own stream (events:equipment). Booking reads it with 
 consumer group, so it receives every equipment event once. Delivery is at-least-once, so
 each handler is safe to run twice for the same event.
 
-The event names and data keys below were agreed with the equipment service. If equipment
-changes them, change them here too.
+The event types are in shared.events.EventType, the contract both services import. Data
+always carries "unit_id":
+
+- UnitRegistered: unit_id, name, equipment_type, in_service
+- FaultConfirmed: unit_id (plus fault_id)
+- UnitRepaired: unit_id
 """
 
 import logging
@@ -26,12 +30,6 @@ logger = logging.getLogger(__name__)
 
 BOOKING_CONSUMER_GROUP = "booking"
 EQUIPMENT_STREAM = stream_name("equipment")  # "events:equipment"
-
-# Equipment event types booking reacts to. Data always carries "unit_id".
-UNIT_REGISTERED = "UnitRegistered"  # data: unit_id, name, equipment_type, in_service
-UNIT_UPDATED = "UnitUpdated"  # data: unit_id, name, equipment_type, in_service
-FAULT_CONFIRMED = "FaultConfirmed"  # data: unit_id
-UNIT_REPAIRED = "UnitRepaired"  # data: unit_id
 
 
 async def save_unit(event: Event) -> None:
@@ -108,10 +106,9 @@ async def return_unit_to_service(event: Event) -> None:
 def build_handlers() -> StreamHandlers:
     return {
         EQUIPMENT_STREAM: {
-            UNIT_REGISTERED: save_unit,
-            UNIT_UPDATED: save_unit,
-            FAULT_CONFIRMED: take_unit_out_of_service,
-            UNIT_REPAIRED: return_unit_to_service,
+            EventType.UNIT_REGISTERED: save_unit,
+            EventType.FAULT_CONFIRMED: take_unit_out_of_service,
+            EventType.UNIT_REPAIRED: return_unit_to_service,
         }
     }
 
