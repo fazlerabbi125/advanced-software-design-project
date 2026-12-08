@@ -4,7 +4,10 @@
 - Each consuming service reads with its own consumer group, so every service receives every
   event once (fan-out). Two instances of the same service would share the work.
 - A message is acknowledged (``XACK``) only after its handler succeeds. A failed message stays
-  pending and is retried; after ``EVENT_MAX_DELIVERIES`` it moves to ``events:dead``.
+  pending and is retried after an increasing, jittered delay (about 1, 2, 4, 8 s); after
+  ``EVENT_MAX_DELIVERIES`` it moves to ``events:dead``.
+- Events are handled in order, so while one keeps failing, newer events for that service wait
+  behind it until it succeeds or is dead-lettered.
 - Delivery is at-least-once, so handlers must be idempotent (e.g. notification stores the
   event id with a unique constraint).
 """
@@ -29,10 +32,11 @@ from shared.constants import (
     EVENT_MAX_DELIVERIES,
     EVENT_READ_BATCH,
     EVENT_READ_BLOCK_MS,
-    EVENT_RETRY_DELAY_SECONDS,
+    EVENT_RETRY_BASE_SECONDS,
+    EVENT_RETRY_MAX_SECONDS,
     EVENT_STREAM_MAXLEN,
 )
-from shared.helpers import utc_now
+from shared.helpers import backoff_delay, utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -151,24 +155,44 @@ class EventConsumer:
                 # The client's read timeout can end a blocking wait before Redis answers.
                 # Nothing arrived in that time, so just wait again.
                 continue
-            had_failure = False
-            streams_with_pending = set()
-            for stream, messages in batches or []:
-                if positions[stream] == "0" and messages:
-                    streams_with_pending.add(stream)
-                for message_id, fields in messages:
-                    if not await self.handle(stream, message_id, fields):
-                        had_failure = True
+            highest_attempt, streams_with_pending = await self.handle_batches(batches, positions)
             for stream in streams:
                 if positions[stream] == "0" and stream not in streams_with_pending:
                     positions[stream] = ">"  # nothing pending left: read new messages
-            if had_failure:
-                # Go back to the pending list so failed messages are retried.
+            if highest_attempt:
+                # Go back to the pending list so failed messages are retried, waiting longer
+                # after each failed delivery.
                 positions = dict.fromkeys(streams, "0")
-                await asyncio.sleep(EVENT_RETRY_DELAY_SECONDS)
+                await asyncio.sleep(
+                    backoff_delay(
+                        highest_attempt, EVENT_RETRY_BASE_SECONDS, EVENT_RETRY_MAX_SECONDS
+                    )
+                )
 
-    async def handle(self, stream: str, message_id: str, fields: Mapping[str, str]) -> bool:
-        """Run one message's handler. Returns False when it should be retried later."""
+    async def handle_batches(
+        self, batches: list[Any] | None, positions: Mapping[str, str]
+    ) -> tuple[int, set[str]]:
+        """Handle every message read in one XREADGROUP call, in order.
+
+        Returns the most deliveries of any message that failed (0 = none failed) and the
+        streams whose pending list still had messages.
+        """
+        highest_attempt = 0
+        streams_with_pending: set[str] = set()
+        for stream, messages in batches or []:
+            if positions[stream] == "0" and messages:
+                streams_with_pending.add(stream)
+            for message_id, fields in messages:
+                attempts = await self.handle(stream, message_id, fields)
+                highest_attempt = max(highest_attempt, attempts)
+        return highest_attempt, streams_with_pending
+
+    async def handle(self, stream: str, message_id: str, fields: Mapping[str, str]) -> int:
+        """Run one message's handler.
+
+        Returns 0 when the message is done (handled, or moved to the dead-letter stream), or
+        how many times it has been delivered when it failed and should be retried later.
+        """
         try:
             event = decode_event(fields)
             handler = self.handlers[stream].get(event.type)
@@ -176,12 +200,14 @@ class EventConsumer:
                 await handler(event)
         except Exception:
             logger.exception("Event handler failed: stream=%s id=%s", stream, message_id)
-            if await self.delivery_count(stream, message_id) >= EVENT_MAX_DELIVERIES:
+            attempts = await self.delivery_count(stream, message_id)
+            if attempts >= EVENT_MAX_DELIVERIES:
                 await self.dead_letter(stream, message_id, fields)
-                return True
-            return False
+                return 0
+            # A message can be missing from the pending list (count 0); still retry it.
+            return max(attempts, 1)
         await self.redis.xack(stream, self.group, message_id)
-        return True
+        return 0
 
     async def delivery_count(self, stream: str, message_id: str) -> int:
         pending = await self.redis.xpending_range(
