@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import ANY, AsyncMock
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -79,7 +79,6 @@ class PlanManagementApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 201)
         self.service.create_plan.assert_awaited_once_with(
-            ANY,
             name="Student",
             price_minor=2500,
             currency="EUR",
@@ -154,7 +153,7 @@ class PlanManagementApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.service.update_plan.assert_awaited_once_with(
-            ANY, 4, entitlements=None, weekly_booking_limit=6
+            4, entitlements=None, weekly_booking_limit=6
         )
         self.assertEqual(response.json()["weekly_booking_limit"], 6)
 
@@ -167,7 +166,7 @@ class PlanManagementApiTests(unittest.TestCase):
 
     def test_deactivate(self):
         self.assertEqual(self.client.delete("/memberships/plans/4").status_code, 204)
-        self.service.deactivate_plan.assert_awaited_once_with(ANY, 4)
+        self.service.deactivate_plan.assert_awaited_once_with(4)
 
         self.service.deactivate_plan.side_effect = AppError("missing", 404)
         self.assertEqual(self.client.delete("/memberships/plans/99").status_code, 404)

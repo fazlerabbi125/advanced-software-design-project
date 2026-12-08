@@ -4,7 +4,6 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
-from app.core.dependencies import DbSessionDep
 from app.modules.notifications.dependencies import NotificationFeedDep
 from app.modules.notifications.schemas import NotificationResponse
 from shared.auth import CurrentUser
@@ -20,10 +19,9 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 async def stream_notifications(
     request: Request,
     current_user: CurrentUser,
-    session: DbSessionDep,
     feed: NotificationFeedDep,
 ) -> AsyncIterator[ServerSentEvent]:
-    async for event in feed.stream(session, current_user.id, request.is_disconnected):
+    async for event in feed.stream(current_user.id, request.is_disconnected):
         yield event
 
 
@@ -35,10 +33,9 @@ async def stream_notifications(
 async def mark_notification_read(
     notification_id: int,
     current_user: CurrentUser,
-    session: DbSessionDep,
     feed: NotificationFeedDep,
 ) -> Any:
-    notification = await feed.mark_read(session, current_user.id, notification_id)
+    notification = await feed.mark_read(current_user.id, notification_id)
     if notification is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="notification was not found"

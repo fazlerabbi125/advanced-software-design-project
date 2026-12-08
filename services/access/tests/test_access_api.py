@@ -1,6 +1,6 @@
 import unittest
 from datetime import UTC, datetime
-from unittest.mock import ANY, AsyncMock
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -58,7 +58,6 @@ class ManualCheckInApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 201)
         self.service.check_in.assert_awaited_once_with(
-            ANY,
             self.member_id,
             self.AccessZone.VIP_SAUNA,
             source="manual",

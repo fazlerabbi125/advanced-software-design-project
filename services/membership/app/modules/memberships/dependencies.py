@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from app.core.dependencies import RedisClientDep
+from app.core.dependencies import DbSessionDep, RedisClientDep
 from app.events import MembershipPublisher
 from app.modules.memberships.payment_gateway import PaymentGateway
 from app.modules.memberships.service import MembershipService
@@ -23,9 +23,9 @@ MembershipPublisherDep = Annotated[MembershipPublisher, Depends(get_membership_p
 
 
 def get_membership_service(
-    payment_gateway: PaymentGatewayDep, publisher: MembershipPublisherDep
+    session: DbSessionDep, payment_gateway: PaymentGatewayDep, publisher: MembershipPublisherDep
 ) -> MembershipService:
-    return MembershipService(payment_gateway, publisher)
+    return MembershipService(session, payment_gateway, publisher)
 
 
 MembershipServiceDep = Annotated[MembershipService, Depends(get_membership_service)]

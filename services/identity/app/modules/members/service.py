@@ -14,15 +14,19 @@ from shared.helpers import utc_now
 
 class MemberService(BaseService):
     def __init__(
-        self, storage: BiometricImageStorage, publisher: IdentityPublisher | None = None
+        self,
+        session: AsyncSession,
+        storage: BiometricImageStorage,
+        publisher: IdentityPublisher | None = None,
     ) -> None:
+        super().__init__(session)
         self.storage = storage
         self.publisher = publisher
 
     async def upload_biometric_image(
-        self, session: AsyncSession, user_id: UUID, upload: UploadStream, *, commit: bool = True
+        self, user_id: UUID, upload: UploadStream, *, commit: bool = True
     ) -> MemberProfile:
-        profile = await session.scalar(
+        profile = await self.session.scalar(
             select(MemberProfile).where(MemberProfile.user_id == user_id)
         )
         if profile is None:
@@ -34,7 +38,7 @@ class MemberService(BaseService):
         profile.biometric_image_key = stored_image.key
         profile.biometric_content_type = stored_image.content_type
         profile.biometric_uploaded_at = utc_now()
-        await self.save(session, commit=commit)
+        await self.save(commit=commit)
         if commit and self.publisher is not None:
             await self.publisher.biometric_enrolled(profile)
         return profile

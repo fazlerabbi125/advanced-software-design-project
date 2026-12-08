@@ -65,15 +65,15 @@ class PurchaseResult:
 class MembershipService(BaseService):
     def __init__(
         self,
+        session: AsyncSession,
         payment_gateway: PaymentGateway | None = None,
         publisher: MembershipPublisher | None = None,
     ) -> None:
+        super().__init__(session)
         self.payment_gateway = payment_gateway
         self.publisher = publisher
 
-    async def list_for_user(
-        self, session: AsyncSession, user_id: UUID, params: CursorParams
-    ) -> CursorResult[Membership]:
+    async def list_for_user(self, user_id: UUID, params: CursorParams) -> CursorResult[Membership]:
         statement = select(Membership).where(Membership.user_id == user_id)
         if params.values:
             if len(params.values) != 2 or not isinstance(params.values[0], str):
@@ -99,7 +99,7 @@ class MembershipService(BaseService):
             )
         else:
             statement = statement.order_by(Membership.ends_on.desc(), Membership.id.desc())
-        rows = list((await session.scalars(statement.limit(params.limit + 1))).all())
+        rows = list((await self.session.scalars(statement.limit(params.limit + 1))).all())
         has_more = len(rows) > params.limit
         items = rows[: params.limit]
         if params.direction == CursorDirection.PREVIOUS:
@@ -129,12 +129,10 @@ class MembershipService(BaseService):
             ),
         )
 
-    async def list_plans(
-        self, session: AsyncSession, params: PageParams
-    ) -> PageResult[MembershipPlan]:
+    async def list_plans(self, params: PageParams) -> PageResult[MembershipPlan]:
         filters = (MembershipPlan.is_active.is_(True), MembershipPlan.price_minor > 0)
         total_count = (
-            await session.scalar(select(func.count(MembershipPlan.id)).where(*filters)) or 0
+            await self.session.scalar(select(func.count(MembershipPlan.id)).where(*filters)) or 0
         )
         statement = (
             select(MembershipPlan)
@@ -145,7 +143,7 @@ class MembershipService(BaseService):
             .limit(params.limit)
         )
         return PageResult(
-            items=list((await session.scalars(statement)).all()),
+            items=list((await self.session.scalars(statement)).all()),
             meta=PageMeta(
                 page=params.page,
                 limit=params.limit,
@@ -154,11 +152,9 @@ class MembershipService(BaseService):
             ),
         )
 
-    async def list_all_plans(
-        self, session: AsyncSession, params: PageParams
-    ) -> PageResult[MembershipPlan]:
+    async def list_all_plans(self, params: PageParams) -> PageResult[MembershipPlan]:
         """Every plan, including deactivated ones, for managers."""
-        total_count = await session.scalar(select(func.count(MembershipPlan.id))) or 0
+        total_count = await self.session.scalar(select(func.count(MembershipPlan.id))) or 0
         statement = (
             select(MembershipPlan)
             .options(selectinload(MembershipPlan.entitlements))
@@ -169,7 +165,7 @@ class MembershipService(BaseService):
             .limit(params.limit)
         )
         return PageResult(
-            items=list((await session.scalars(statement)).all()),
+            items=list((await self.session.scalars(statement)).all()),
             meta=PageMeta(
                 page=params.page,
                 limit=params.limit,
@@ -178,8 +174,8 @@ class MembershipService(BaseService):
             ),
         )
 
-    async def get_plan(self, session: AsyncSession, plan_id: int) -> MembershipPlan:
-        plan = await session.scalar(
+    async def get_plan(self, plan_id: int) -> MembershipPlan:
+        plan = await self.session.scalar(
             select(MembershipPlan)
             .where(MembershipPlan.id == plan_id)
             .options(selectinload(MembershipPlan.entitlements))
@@ -190,7 +186,6 @@ class MembershipService(BaseService):
 
     async def create_plan(
         self,
-        session: AsyncSession,
         *,
         name: str,
         price_minor: int,
@@ -203,7 +198,7 @@ class MembershipService(BaseService):
     ) -> MembershipPlan:
         """Add a plan as data. Booking and access rules read its limits and entitlements,
         so a new plan needs no code change."""
-        await self.ensure_plan_name_free(session, name)
+        await self.ensure_plan_name_free(name)
         plan = MembershipPlan(
             name=name,
             is_active=True,
@@ -214,16 +209,15 @@ class MembershipService(BaseService):
             weekly_booking_limit=weekly_booking_limit,
             entitlements=[PlanEntitlement(entitlement=item) for item in sorted(entitlements)],
         )
-        session.add(plan)
-        await self._save_plan(session, commit=commit)
-        plan = await self.get_plan(session, plan.id)
+        self.session.add(plan)
+        await self._save_plan(commit=commit)
+        plan = await self.get_plan(plan.id)
         if commit:
             await self._plan_changed(plan)
         return plan
 
     async def update_plan(
         self,
-        session: AsyncSession,
         plan_id: int,
         *,
         entitlements: set[MembershipEntitlement] | None = None,
@@ -238,10 +232,10 @@ class MembershipService(BaseService):
                 f"cannot change plan fields: {', '.join(sorted(unknown))}",
                 HTTPStatus.UNPROCESSABLE_ENTITY,
             )
-        plan = await self.get_plan(session, plan_id)
+        plan = await self.get_plan(plan_id)
         new_name = changes.get("name")
         if isinstance(new_name, str) and new_name.lower() != plan.name.lower():
-            await self.ensure_plan_name_free(session, new_name, ignore_plan_id=plan.id)
+            await self.ensure_plan_name_free(new_name, ignore_plan_id=plan.id)
         for field, value in changes.items():
             setattr(plan, field, value)
         if entitlements is not None:
@@ -255,19 +249,17 @@ class MembershipService(BaseService):
                 plan.entitlements.append(PlanEntitlement(entitlement=entitlement))
         # Always update the plan row, so its version rises even when only entitlements change.
         plan.updated_at = utc_now()
-        await self._save_plan(session, commit=commit)
-        plan = await self.get_plan(session, plan.id)
+        await self._save_plan(commit=commit)
+        plan = await self.get_plan(plan.id)
         if commit:
             await self._plan_changed(plan)
         return plan
 
-    async def deactivate_plan(
-        self, session: AsyncSession, plan_id: int, *, commit: bool = True
-    ) -> None:
+    async def deactivate_plan(self, plan_id: int, *, commit: bool = True) -> None:
         """Take a plan off sale. Current members keep it until it ends; it cannot be renewed."""
-        plan = await self.get_plan(session, plan_id)
+        plan = await self.get_plan(plan_id)
         plan.is_active = False
-        await self.save(session, commit=commit)
+        await self.save(commit=commit)
         if commit:
             await self._plan_changed(plan)
 
@@ -277,30 +269,26 @@ class MembershipService(BaseService):
                 plan, Event(type=EventType.PLAN_CHANGED, data=plan_snapshot(plan))
             )
 
-    async def ensure_plan_name_free(
-        self, session: AsyncSession, name: str, ignore_plan_id: int | None = None
-    ) -> None:
+    async def ensure_plan_name_free(self, name: str, ignore_plan_id: int | None = None) -> None:
         statement = select(MembershipPlan.id).where(func.lower(MembershipPlan.name) == name.lower())
         if ignore_plan_id is not None:
             statement = statement.where(MembershipPlan.id != ignore_plan_id)
-        if await session.scalar(statement) is not None:
+        if await self.session.scalar(statement) is not None:
             raise AppError("a plan with this name already exists", HTTPStatus.CONFLICT)
 
-    async def _save_plan(self, session: AsyncSession, *, commit: bool) -> None:
+    async def _save_plan(self, *, commit: bool) -> None:
         try:
-            await self.save(session, commit=commit)
+            await self.save(commit=commit)
         except IntegrityError as error:
             # The case-insensitive unique index closes the race with ensure_plan_name_free.
             raise AppError("a plan with this name already exists", HTTPStatus.CONFLICT) from error
 
-    async def purchase(
-        self, session: AsyncSession, user_id: UUID, plan_id: int, *, commit: bool = True
-    ) -> PurchaseResult:
+    async def purchase(self, user_id: UUID, plan_id: int, *, commit: bool = True) -> PurchaseResult:
         if self.payment_gateway is None:
             raise AppError("payment gateway is not configured", HTTPStatus.INTERNAL_SERVER_ERROR)
 
         # A plan without a price is not on sale, so it is treated as not found.
-        plan = await session.scalar(
+        plan = await self.session.scalar(
             select(MembershipPlan).where(
                 MembershipPlan.id == plan_id,
                 MembershipPlan.is_active.is_(True),
@@ -312,11 +300,11 @@ class MembershipService(BaseService):
 
         # Lock this member until the transaction ends, so two purchases for the same member
         # run one after the other and the second sees the first membership.
-        await self.lock_member(session, user_id)
+        await self.lock_member(user_id)
         today = utc_today()
-        if await self.has_pending_membership(session, user_id):
+        if await self.has_pending_membership(user_id):
             raise AppError("you already have a payment awaiting completion", HTTPStatus.CONFLICT)
-        if await self.has_active_membership(session, user_id, today):
+        if await self.has_active_membership(user_id, today):
             raise AppError("you already have an active membership", HTTPStatus.CONFLICT)
 
         payment = await self.payment_gateway.create_checkout(
@@ -337,12 +325,12 @@ class MembershipService(BaseService):
             payment_reference=payment.reference,
             stripe_session_id=payment.reference,
         )
-        session.add(membership)
-        await self.save(session, commit=commit)
+        self.session.add(membership)
+        await self.save(commit=commit)
         return PurchaseResult(membership=membership, plan=plan, payment=payment)
 
     async def latest_membership(
-        self, session: AsyncSession, user_id: UUID, statuses: tuple[MembershipStatus, ...]
+        self, user_id: UUID, statuses: tuple[MembershipStatus, ...]
     ) -> Membership | None:
         statement = (
             select(Membership)
@@ -351,17 +339,15 @@ class MembershipService(BaseService):
             .order_by(Membership.id.desc())
             .limit(1)
         )
-        return await session.scalar(statement)
+        return await self.session.scalar(statement)
 
-    async def cancel(
-        self, session: AsyncSession, user_id: UUID, *, commit: bool = True
-    ) -> Membership:
+    async def cancel(self, user_id: UUID, *, commit: bool = True) -> Membership:
         """Cancel every currently active membership for the member."""
-        version = await self.lock_member(session, user_id)
+        version = await self.lock_member(user_id)
         today = utc_today()
         memberships = list(
             (
-                await session.scalars(
+                await self.session.scalars(
                     select(Membership)
                     .where(
                         Membership.user_id == user_id,
@@ -381,18 +367,16 @@ class MembershipService(BaseService):
             state_of(membership, today).cancel(membership)
         membership = memberships[0]
         # Flush first so the snapshot is read from the state this transaction will commit.
-        await self.save(session, commit=False)
-        state = await self.member_state(session, user_id, version)
-        await self.save(session, commit=commit)
+        await self.save(commit=False)
+        state = await self.member_state(user_id, version)
+        await self.save(commit=commit)
         if commit and self.publisher is not None:
             await self.publisher.member_changed(
                 state, membership_event(EventType.MEMBERSHIP_CANCELLED, membership)
             )
         return membership
 
-    async def renew(
-        self, session: AsyncSession, user_id: UUID, *, commit: bool = True
-    ) -> PurchaseResult:
+    async def renew(self, user_id: UUID, *, commit: bool = True) -> PurchaseResult:
         """Renew the member's latest membership on the same plan.
 
         What a renewal does depends on the membership's state (see states.py).
@@ -401,12 +385,12 @@ class MembershipService(BaseService):
         if self.payment_gateway is None:
             raise AppError("payment gateway is not configured", HTTPStatus.INTERNAL_SERVER_ERROR)
 
-        await self.lock_member(session, user_id)
+        await self.lock_member(user_id)
         today = utc_today()
-        if await self.has_pending_membership(session, user_id):
+        if await self.has_pending_membership(user_id):
             raise AppError("you already have a payment awaiting completion", HTTPStatus.CONFLICT)
         membership = await self.latest_membership(
-            session, user_id, (MembershipStatus.ACTIVE, MembershipStatus.EXPIRED)
+            user_id, (MembershipStatus.ACTIVE, MembershipStatus.EXPIRED)
         )
         if membership is None:
             raise AppError("you do not have a membership to renew", HTTPStatus.NOT_FOUND)
@@ -442,17 +426,17 @@ class MembershipService(BaseService):
             stripe_session_id=payment.reference,
             renewed_from_membership_id=renewed_from_membership_id,
         )
-        session.add(membership)
-        await self.save(session, commit=commit)
+        self.session.add(membership)
+        await self.save(commit=commit)
         return PurchaseResult(membership=membership, plan=plan, payment=payment)
 
-    async def lock_member(self, session: AsyncSession, user_id: UUID) -> int:
+    async def lock_member(self, user_id: UUID) -> int:
         """Lock this member until the transaction ends and return their next version.
 
         The upsert row-locks the member's ``member_versions`` row, so two changes to the same
         member run one after the other. The returned number versions the Redis snapshot.
         """
-        return await session.scalar(
+        return await self.session.scalar(
             insert(MemberVersion)
             .values(user_id=user_id, version=1)
             .on_conflict_do_update(
@@ -462,9 +446,9 @@ class MembershipService(BaseService):
             .returning(MemberVersion.version)
         )
 
-    async def current_membership(self, session: AsyncSession, user_id: UUID) -> Membership | None:
+    async def current_membership(self, user_id: UUID) -> Membership | None:
         """The active membership that ends last (today or later, in UTC), with its plan."""
-        return await session.scalar(
+        return await self.session.scalar(
             select(Membership)
             .where(
                 Membership.user_id == user_id,
@@ -476,19 +460,17 @@ class MembershipService(BaseService):
             .limit(1)
         )
 
-    async def member_state(
-        self, session: AsyncSession, user_id: UUID, version: int | None = None
-    ) -> MemberState:
+    async def member_state(self, user_id: UUID, version: int | None = None) -> MemberState:
         """Capture the member's snapshot. Without ``version`` (the internal refill endpoint)
         the stored version is read rather than raised."""
         if version is None:
             version = (
-                await session.scalar(
+                await self.session.scalar(
                     select(MemberVersion.version).where(MemberVersion.user_id == user_id)
                 )
                 or 0
             )
-        current = await self.current_membership(session, user_id)
+        current = await self.current_membership(user_id)
         return MemberState(
             user_id=user_id,
             version=version,
@@ -496,11 +478,9 @@ class MembershipService(BaseService):
             plan=current.plan if current is not None else None,
         )
 
-    async def booking_membership(
-        self, session: AsyncSession, user_id: UUID, on_date: date
-    ) -> Membership | None:
+    async def booking_membership(self, user_id: UUID, on_date: date) -> Membership | None:
         """Load the current membership and its plan rules without lazy database access."""
-        return await session.scalar(
+        return await self.session.scalar(
             select(Membership)
             .where(
                 Membership.user_id == user_id,
@@ -513,9 +493,7 @@ class MembershipService(BaseService):
             .limit(1)
         )
 
-    async def has_active_membership(
-        self, session: AsyncSession, user_id: UUID, on_date: date | None = None
-    ) -> bool:
+    async def has_active_membership(self, user_id: UUID, on_date: date | None = None) -> bool:
         active_date = on_date or utc_today()
         statement = select(Membership.id).where(
             Membership.user_id == user_id,
@@ -523,11 +501,11 @@ class MembershipService(BaseService):
             Membership.starts_on <= active_date,
             Membership.ends_on >= active_date,
         )
-        return await session.scalar(statement) is not None
+        return await self.session.scalar(statement) is not None
 
-    async def has_pending_membership(self, session: AsyncSession, user_id: UUID) -> bool:
+    async def has_pending_membership(self, user_id: UUID) -> bool:
         return (
-            await session.scalar(
+            await self.session.scalar(
                 select(Membership.id).where(
                     Membership.user_id == user_id,
                     Membership.status == MembershipStatus.PENDING,
@@ -538,7 +516,6 @@ class MembershipService(BaseService):
 
     async def has_entitlement(
         self,
-        session: AsyncSession,
         user_id: UUID,
         entitlement: MembershipEntitlement,
         on_date: date | None = None,
@@ -555,4 +532,4 @@ class MembershipService(BaseService):
                 PlanEntitlement.entitlement == entitlement,
             )
         )
-        return await session.scalar(statement) is not None
+        return await self.session.scalar(statement) is not None

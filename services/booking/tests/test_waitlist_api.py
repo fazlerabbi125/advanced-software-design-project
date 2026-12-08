@@ -48,7 +48,7 @@ class WaitlistApiTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()["status"], "confirmed")
-        self.service.accept_offer.assert_awaited_once_with(ANY, ANY, self.current_user_id, 5)
+        self.service.accept_offer.assert_awaited_once_with(ANY, self.current_user_id, 5)
 
     def test_accept_errors(self):
         failure = AppError(

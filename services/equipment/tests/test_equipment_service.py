@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 from redis.exceptions import RedisError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.events import EquipmentPublisher
 from app.models import Base, EquipmentFault, EquipmentUnit, FaultStatus
@@ -124,30 +125,32 @@ class EquipmentServiceTests(DatabaseTestCase):
     async def asyncSetUp(self):
         await super().asyncSetUp()
         self.publisher = RecordingPublisher()
-        self.service = FacilitiesService(self.publisher)
         # Any user id will do: users live in identity, so there is no foreign key.
         self.staff_id = uuid4()
         self.rack1 = await self.add_unit("Squat Rack 1")
         self.bike = await self.add_unit("Bike 1", "bike")
         self.publisher.events.clear()
 
+    def facilities(self, session: AsyncSession) -> FacilitiesService:
+        return FacilitiesService(session, self.publisher)
+
     async def add_unit(self, name, equipment_type="Squat rack"):
         async with self.sessions() as session:
-            unit = await self.service.register_unit(session, name, equipment_type, "gym_floor")
+            unit = await self.facilities(session).register_unit(name, equipment_type, "gym_floor")
             return unit.id
 
     async def report(self, unit_id, description="The safety catch is bent"):
         async with self.sessions() as session:
-            fault = await self.service.report_fault(session, unit_id, uuid4(), description)
+            fault = await self.facilities(session).report_fault(unit_id, uuid4(), description)
             return fault.id
 
     async def confirm(self, fault_id):
         async with self.sessions() as session:
-            return await self.service.confirm_fault(session, fault_id, self.staff_id)
+            return await self.facilities(session).confirm_fault(fault_id, self.staff_id)
 
     async def resolve(self, fault_id):
         async with self.sessions() as session:
-            return await self.service.resolve_fault(session, fault_id, self.staff_id)
+            return await self.facilities(session).resolve_fault(fault_id, self.staff_id)
 
     async def test_registering_a_unit_tells_booking(self):
         unit_id = await self.add_unit("Squat Rack 2")
@@ -195,20 +198,20 @@ class EquipmentServiceTests(DatabaseTestCase):
         await self.resolve(second)
         self.assertEqual(self.publisher.events, [("UnitRepaired", {"unit_id": self.rack1})])
         async with self.sessions() as session:
-            self.assertTrue((await self.service.get_unit(session, self.rack1)).in_service)
+            self.assertTrue((await self.facilities(session).get_unit(self.rack1)).in_service)
 
     async def test_dismissed_faults_and_listing(self):
         async with self.sessions() as session:
-            dismissed = await self.service.dismiss_fault(
-                session, await self.report(self.bike), self.staff_id
+            dismissed = await self.facilities(session).dismiss_fault(
+                await self.report(self.bike), self.staff_id
             )
         self.assertEqual(dismissed.status, FaultStatus.DISMISSED)
         with self.assertRaises(AppError):
             await self.resolve(dismissed.id)
         reported = await self.report(self.bike)
         async with self.sessions() as session:
-            listed = await self.service.list_faults(
-                session, PageParams(page=1, limit=20), FaultStatus.REPORTED
+            listed = await self.facilities(session).list_faults(
+                PageParams(page=1, limit=20), FaultStatus.REPORTED
             )
         self.assertEqual([item.id for item in listed.items], [reported])
         self.assertEqual(self.publisher.events, [])

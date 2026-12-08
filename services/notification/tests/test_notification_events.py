@@ -25,7 +25,6 @@ class NotificationEventTests(DatabaseTestCase, RedisTestCase):
     async def asyncSetUp(self) -> None:
         await RedisTestCase.asyncSetUp(self)
         await DatabaseTestCase.asyncSetUp(self)
-        self.service = NotificationService(NotificationPublisher(self.redis))
 
     async def asyncTearDown(self) -> None:
         await DatabaseTestCase.asyncTearDown(self)
@@ -37,8 +36,8 @@ class NotificationEventTests(DatabaseTestCase, RedisTestCase):
 
     async def record(self, event_id: str, user_id=None) -> Notification | None:
         async with self.sessions() as session:
-            return await self.service.record_event(
-                session,
+            service = NotificationService(session, NotificationPublisher(self.redis))
+            return await service.record_event(
                 source_event_id=event_id,
                 user_id=user_id or uuid4(),
                 event_type=NotificationType.MEMBERSHIP_CANCELLED,
@@ -65,10 +64,10 @@ class NotificationEventTests(DatabaseTestCase, RedisTestCase):
     async def test_mark_read_saves_and_is_scoped_to_the_member(self) -> None:
         user_id = uuid4()
         notification = await self.record("evt-read", user_id)
-        feed = NotificationFeed(self.redis)
         async with self.sessions() as session:
-            self.assertIsNone(await feed.mark_read(session, uuid4(), notification.id))
-            read = await feed.mark_read(session, user_id, notification.id)
+            feed = NotificationFeed(session, self.redis)
+            self.assertIsNone(await feed.mark_read(uuid4(), notification.id))
+            read = await feed.mark_read(user_id, notification.id)
         self.assertTrue(read.is_read)
         async with self.sessions() as session:
             stored = await session.get(Notification, notification.id)

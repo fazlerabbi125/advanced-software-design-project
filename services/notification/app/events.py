@@ -36,9 +36,8 @@ def notify(notification_type: NotificationType):
     async def handle(event: Event) -> None:
         payload = {key: value for key, value in event.data.items() if key != "user_id"}
         async with session_factory() as session:
-            service = NotificationService(NotificationPublisher(get_redis_client()))
+            service = NotificationService(session, NotificationPublisher(get_redis_client()))
             stored = await service.record_event(
-                session,
                 source_event_id=event.id,
                 user_id=UUID(str(event.data["user_id"])),
                 event_type=notification_type,

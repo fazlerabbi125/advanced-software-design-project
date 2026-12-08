@@ -32,8 +32,8 @@ class IdentitySnapshotTests(DatabaseTestCase, RedisTestCase):
 
     async def register(self) -> User:
         async with self.sessions() as session:
-            return await AuthService(self.publisher).register(
-                session, "ann@example.com", "a-long-test-password", "Ann", None
+            return await AuthService(session, self.publisher).register(
+                "ann@example.com", "a-long-test-password", "Ann", None
             )
 
     async def test_registration_writes_user_and_template_snapshots_and_an_event(self) -> None:

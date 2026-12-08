@@ -19,15 +19,16 @@ logger = logging.getLogger(__name__)
 class StripeWebhookService(BaseService):
     def __init__(
         self,
+        session: AsyncSession,
         publisher: MembershipPublisher | None = None,
         memberships: MembershipService | None = None,
     ) -> None:
+        super().__init__(session)
         self.publisher = publisher
-        self.memberships = memberships or MembershipService()
+        self.memberships = memberships or MembershipService(session)
 
     async def process_checkout(
         self,
-        session: AsyncSession,
         *,
         stripe_event_id: str,
         stripe_session_id: str,
@@ -41,7 +42,7 @@ class StripeWebhookService(BaseService):
         cancel) the pending one. If any step fails nothing is kept, so Stripe's retry is not
         mistaken for a duplicate. ``ON CONFLICT DO NOTHING`` makes concurrent retries harmless.
         """
-        membership = await session.scalar(
+        membership = await self.session.scalar(
             select(Membership)
             .where(Membership.stripe_session_id == stripe_session_id)
             .options(selectinload(Membership.plan))
@@ -57,7 +58,7 @@ class StripeWebhookService(BaseService):
                 )
             return "ignored"
 
-        inserted_event_id = await session.scalar(
+        inserted_event_id = await self.session.scalar(
             insert(StripeEvent)
             .values(stripe_event_id=stripe_event_id, membership_id=membership.id)
             .on_conflict_do_nothing(index_elements=[StripeEvent.stripe_event_id])
@@ -68,7 +69,7 @@ class StripeWebhookService(BaseService):
 
         if not payment_succeeded:
             membership.status = MembershipStatus.CANCELLED
-            await self.save(session, commit=commit)
+            await self.save(commit=commit)
             if commit and self.publisher is not None:
                 await self.publisher.event_only(
                     Event(
@@ -78,10 +79,10 @@ class StripeWebhookService(BaseService):
                 )
             return "cancelled"
 
-        version = await self.memberships.lock_member(session, membership.user_id)
+        version = await self.memberships.lock_member(membership.user_id)
         renewed = membership.renewed_from_membership_id is not None
         if renewed:
-            predecessor = await session.scalar(
+            predecessor = await self.session.scalar(
                 select(Membership)
                 .where(
                     Membership.id == membership.renewed_from_membership_id,
@@ -93,9 +94,9 @@ class StripeWebhookService(BaseService):
                 predecessor.status = MembershipStatus.CANCELLED
         membership.status = MembershipStatus.ACTIVE
         # Flush so the snapshot is read from the state this transaction will commit.
-        await self.save(session, commit=False)
-        state = await self.memberships.member_state(session, membership.user_id, version)
-        await self.save(session, commit=commit)
+        await self.save(commit=False)
+        state = await self.memberships.member_state(membership.user_id, version)
+        await self.save(commit=commit)
         if commit and self.publisher is not None:
             event_type = EventType.MEMBERSHIP_RENEWED if renewed else EventType.MEMBERSHIP_ACTIVATED
             await self.publisher.member_changed(

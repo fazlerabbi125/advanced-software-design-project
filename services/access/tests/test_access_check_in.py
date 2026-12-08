@@ -21,6 +21,7 @@ class CheckInAccountTests(unittest.IsolatedAsyncioTestCase):
         identity = MagicMock()
         identity.is_active = AsyncMock(return_value=active)
         service = AccessService(
+            session,
             policies={AccessZone.VIP_SAUNA: policy},
             occupancy=MagicMock(),
             identity=identity,
@@ -31,7 +32,7 @@ class CheckInAccountTests(unittest.IsolatedAsyncioTestCase):
         service, session, policy = self.make_service(False)
 
         with self.assertRaises(AppError):
-            await service.check_in(session, 3, AccessZone.VIP_SAUNA, source="face_recognition")
+            await service.check_in(3, AccessZone.VIP_SAUNA, source="face_recognition")
 
         policy.check.assert_not_awaited()
         session.commit.assert_not_awaited()
@@ -39,16 +40,16 @@ class CheckInAccountTests(unittest.IsolatedAsyncioTestCase):
     async def test_account_is_checked_with_identity_not_a_users_table(self):
         service, session, _ = self.make_service(True)
 
-        await service.check_in(session, 3, AccessZone.VIP_SAUNA, source="face_recognition")
+        await service.check_in(3, AccessZone.VIP_SAUNA, source="face_recognition")
 
         service.identity.is_active.assert_awaited_once_with(3)
 
     async def test_active_account_goes_on_to_the_zone_rules(self):
         service, session, policy = self.make_service(True)
 
-        await service.check_in(session, 3, AccessZone.VIP_SAUNA, source="face_recognition")
+        await service.check_in(3, AccessZone.VIP_SAUNA, source="face_recognition")
 
-        policy.check.assert_awaited_once_with(session, 3, AccessZone.VIP_SAUNA)
+        policy.check.assert_awaited_once_with(3, AccessZone.VIP_SAUNA)
         # The service now saves the access log itself (BaseService.save).
         session.commit.assert_awaited_once()
 
@@ -60,7 +61,6 @@ class ManualCheckInTests(unittest.IsolatedAsyncioTestCase):
         service, session, policy = self.make_service(True)
 
         await service.check_in(
-            session,
             3,
             AccessZone.VIP_SAUNA,
             source="manual",
@@ -73,7 +73,7 @@ class ManualCheckInTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(access_log.event, AccessEvent.MANUAL_CHECK_IN)
         self.assertEqual(access_log.performed_by_staff_id, 7)
         self.assertEqual(access_log.staff_reason, "Scanner offline")
-        policy.check.assert_awaited_once_with(session, 3, AccessZone.VIP_SAUNA)
+        policy.check.assert_awaited_once_with(3, AccessZone.VIP_SAUNA)
 
     async def test_manual_check_in_without_staff_or_reason_is_refused(self):
         service, session, policy = self.make_service(True)
@@ -82,7 +82,6 @@ class ManualCheckInTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(staff_id=staff_id, reason=reason):
                 with self.assertRaises(AppError):
                     await service.check_in(
-                        session,
                         3,
                         AccessZone.VIP_SAUNA,
                         source="manual",
@@ -97,7 +96,7 @@ class ManualCheckInTests(unittest.IsolatedAsyncioTestCase):
     async def test_scanner_check_in_has_no_staff_details(self):
         service, session, _ = self.make_service(True)
 
-        await service.check_in(session, 3, AccessZone.VIP_SAUNA, source="face_recognition")
+        await service.check_in(3, AccessZone.VIP_SAUNA, source="face_recognition")
 
         access_log = session.add.call_args.args[0]
         self.assertIsNone(access_log.performed_by_staff_id)

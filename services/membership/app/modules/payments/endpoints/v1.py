@@ -9,7 +9,6 @@ import stripe
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from app.core.config import Settings, get_settings
-from app.core.dependencies import DbSessionDep
 from app.modules.payments.dependencies import StripeWebhookServiceDep
 
 logger = logging.getLogger(__name__)
@@ -31,7 +30,6 @@ def _field(stripe_object: Any, name: str) -> Any:
 )
 async def stripe_webhook(
     request: Request,
-    session: DbSessionDep,
     service: StripeWebhookServiceDep,
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, str]:
@@ -76,7 +74,6 @@ async def stripe_webhook(
     # The service commits the whole outcome and then publishes the event; the request's
     # session dependency rolls back if anything fails.
     outcome = await service.process_checkout(
-        session,
         stripe_event_id=str(event["id"]),
         stripe_session_id=str(checkout["id"]),
         payment_succeeded=payment_succeeded,

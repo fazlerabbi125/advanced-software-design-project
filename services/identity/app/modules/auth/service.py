@@ -29,12 +29,12 @@ class TokenPair:
 
 
 class AuthService(BaseService):
-    def __init__(self, publisher: IdentityPublisher | None = None) -> None:
+    def __init__(self, session: AsyncSession, publisher: IdentityPublisher | None = None) -> None:
+        super().__init__(session)
         self.publisher = publisher
 
     async def register(
         self,
-        session: AsyncSession,
         email: str,
         password: str,
         name: str,
@@ -52,7 +52,9 @@ class AuthService(BaseService):
         name = name.strip()
         if not name:
             raise AppError("name is required", HTTPStatus.UNPROCESSABLE_ENTITY)
-        existing_user = await session.scalar(select(User).where(User.email == normalized_email))
+        existing_user = await self.session.scalar(
+            select(User).where(User.email == normalized_email)
+        )
         if existing_user is not None:
             raise AppError("email is already registered", HTTPStatus.CONFLICT)
         user = User(
@@ -60,9 +62,9 @@ class AuthService(BaseService):
         )
         profile = MemberProfile(name=name, phone=phone)
         user.member_profile = profile
-        session.add(user)
+        self.session.add(user)
         try:
-            await self.save(session, commit=commit)
+            await self.save(commit=commit)
         except IntegrityError as error:
             # The unique constraint closes the race between the earlier lookup and insert.
             raise AppError("email is already registered", HTTPStatus.CONFLICT) from error
@@ -70,25 +72,21 @@ class AuthService(BaseService):
             await self.publisher.user_registered(user, profile)
         return user
 
-    async def get_user_by_id(self, session: AsyncSession, user_id: str | UUID) -> User | None:
+    async def get_user_by_id(self, user_id: str | UUID) -> User | None:
         try:
-            return await session.get(User, UUID(str(user_id)))
+            return await self.session.get(User, UUID(str(user_id)))
         except ValueError:
             return None
 
-    async def login(
-        self, session: AsyncSession, email: str, password: str, *, commit: bool = True
-    ) -> TokenPair:
-        user = await session.scalar(select(User).where(User.email == normalize_email(email)))
+    async def login(self, email: str, password: str, *, commit: bool = True) -> TokenPair:
+        user = await self.session.scalar(select(User).where(User.email == normalize_email(email)))
         if user is None or not user.is_active or not verify_password(password, user.password_hash):
             raise AppError("invalid email or password", HTTPStatus.UNAUTHORIZED)
-        tokens = self._issue_tokens(session, user)
-        await self.save(session, commit=commit)
+        tokens = self._issue_tokens(user)
+        await self.save(commit=commit)
         return tokens
 
-    async def rotate_refresh_token(
-        self, session: AsyncSession, refresh_token: str, *, commit: bool = True
-    ) -> TokenPair:
+    async def rotate_refresh_token(self, refresh_token: str, *, commit: bool = True) -> TokenPair:
         """Revoke the presented refresh token and issue a new pair. Both changes are saved
         together, so a token can never be revoked without its replacement being stored."""
         try:
@@ -100,7 +98,7 @@ class AuthService(BaseService):
             user_id = UUID(payload["sub"])
         except (KeyError, ValueError) as error:
             raise AppError("invalid refresh token", HTTPStatus.UNAUTHORIZED) from error
-        token_record = await session.scalar(
+        token_record = await self.session.scalar(
             select(RefreshToken).where(RefreshToken.jti == jti).with_for_update()
         )
         if (
@@ -111,22 +109,20 @@ class AuthService(BaseService):
             raise AppError("refresh token is no longer valid", HTTPStatus.UNAUTHORIZED)
         if token_record.user_id != user_id:
             raise AppError("refresh token is no longer valid", HTTPStatus.UNAUTHORIZED)
-        user = await session.get(User, user_id)
+        user = await self.session.get(User, user_id)
         if user is None or not user.is_active:
             raise AppError("user is not active", HTTPStatus.UNAUTHORIZED)
         token_record.revoked_at = utc_now()
-        tokens = self._issue_tokens(session, user, token_record.family_id)
-        await self.save(session, commit=commit)
+        tokens = self._issue_tokens(user, token_record.family_id)
+        await self.save(commit=commit)
         return tokens
 
-    def _issue_tokens(
-        self, session: AsyncSession, user: User, family_id: str | None = None
-    ) -> TokenPair:
+    def _issue_tokens(self, user: User, family_id: str | None = None) -> TokenPair:
         """Stage a new refresh-token row; the calling method saves it."""
         refresh_token, jti, resolved_family_id, expires_at = create_refresh_token(
             user.id, family_id
         )
-        session.add(
+        self.session.add(
             RefreshToken(
                 user_id=user.id,
                 jti=jti,

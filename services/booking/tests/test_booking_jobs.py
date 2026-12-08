@@ -119,10 +119,10 @@ class BookingJobTests(DatabaseTestCase):
 
     async def book(self, session_id, user_id):
         async with self.sessions() as session:
-            service = BookingService(self.memberships)
+            service = BookingService(session, self.memberships)
             # The service commits itself, including the waitlist place it keeps when the
             # session is full (it saves, then raises the conflict).
-            return await service.create(session, [], user_id, session_id)
+            return await service.create([], user_id, session_id)
 
     async def join_waitlist(self, session_id, user_id):
         with self.assertRaises(AppError):
@@ -145,17 +145,17 @@ class BookingJobTests(DatabaseTestCase):
 
     async def cancel_ann(self):
         async with self.sessions() as session:
-            await BookingService(self.memberships).cancel(
-                session, [], self.ann, self.ann_booking.id
+            await BookingService(session, self.memberships).cancel(
+                [], self.ann, self.ann_booking.id
             )
             await session.commit()
 
     async def accept(self, user_id, entry_id):
         async with self.sessions() as session:
-            service = BookingService(self.memberships)
+            service = BookingService(session, self.memberships)
             # On an eligibility failure the service saves the expired offer and the offer to
             # the next member before raising.
-            return await service.accept_offer(session, [], user_id, entry_id)
+            return await service.accept_offer([], user_id, entry_id)
 
     async def state(self, session_id):
         """(allocated places, {member: waitlist status})."""

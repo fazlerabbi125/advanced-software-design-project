@@ -2,7 +2,6 @@ from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 from sqlalchemy import or_, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppError
 from app.models.bookings import BookingResourceType
@@ -26,15 +25,15 @@ from shared.base_service import BaseService
 
 class TimetableService(BaseService):
     async def create(
-        self, session: AsyncSession, payload: CreateSessionRequest, *, commit: bool = True
+        self, payload: CreateSessionRequest, *, commit: bool = True
     ) -> TimetableSession:
         starts_at = payload.starts_at.astimezone(UTC)
         ends_at = payload.ends_at.astimezone(UTC)
         resource_name = payload.resource_name.strip()
         if payload.equipment_unit_id is not None:
-            unit = await self._locked_unit_in_service(session, payload.equipment_unit_id)
+            unit = await self._locked_unit_in_service(payload.equipment_unit_id)
             resource_name = unit.name
-            if await self._unit_has_slot(session, unit.id, starts_at, ends_at):
+            if await self._unit_has_slot(unit.id, starts_at, ends_at):
                 raise AppError(
                     f"{resource_name} already has a slot at that time", HTTPStatus.CONFLICT
                 )
@@ -48,20 +47,20 @@ class TimetableService(BaseService):
             station_count=payload.station_count,
             equipment_unit_id=payload.equipment_unit_id,
         )
-        session.add(timetable_session)
-        await self.save(session, commit=commit)
+        self.session.add(timetable_session)
+        await self.save(commit=commit)
         return timetable_session
 
     async def generate_equipment_slots(
-        self, session: AsyncSession, payload: GenerateEquipmentSlotsRequest, *, commit: bool = True
+        self, payload: GenerateEquipmentSlotsRequest, *, commit: bool = True
     ) -> list[TimetableSession]:
-        unit = await self._locked_unit_in_service(session, payload.equipment_unit_id)
+        unit = await self._locked_unit_in_service(payload.equipment_unit_id)
         length = timedelta(minutes=payload.slot_minutes)
         starts_at = payload.starts_at.astimezone(UTC)
         ends_at = payload.ends_at.astimezone(UTC)
         created: list[TimetableSession] = []
         while starts_at + length <= ends_at:
-            if not await self._unit_has_slot(session, unit.id, starts_at, starts_at + length):
+            if not await self._unit_has_slot(unit.id, starts_at, starts_at + length):
                 slot = TimetableSession(
                     resource_name=unit.name,
                     resource_type=BookingResourceType.EQUIPMENT,
@@ -71,14 +70,14 @@ class TimetableService(BaseService):
                     allocated_count=0,
                     equipment_unit_id=unit.id,
                 )
-                session.add(slot)
+                self.session.add(slot)
                 created.append(slot)
             starts_at += length
-        await self.save(session, commit=commit)
+        await self.save(commit=commit)
         return created
 
-    async def _locked_unit_in_service(self, session: AsyncSession, unit_id: int) -> EquipmentUnit:
-        unit = await session.scalar(
+    async def _locked_unit_in_service(self, unit_id: int) -> EquipmentUnit:
+        unit = await self.session.scalar(
             select(EquipmentUnit).where(EquipmentUnit.id == unit_id).with_for_update()
         )
         if unit is None:
@@ -87,10 +86,8 @@ class TimetableService(BaseService):
             raise AppError(f"{unit.name} is out of service", HTTPStatus.CONFLICT)
         return unit
 
-    async def _unit_has_slot(
-        self, session: AsyncSession, unit_id: int, starts_at: datetime, ends_at: datetime
-    ) -> bool:
-        clash = await session.scalar(
+    async def _unit_has_slot(self, unit_id: int, starts_at: datetime, ends_at: datetime) -> bool:
+        clash = await self.session.scalar(
             select(TimetableSession.id).where(
                 TimetableSession.equipment_unit_id == unit_id,
                 TimetableSession.starts_at < ends_at,
@@ -100,7 +97,7 @@ class TimetableService(BaseService):
         return clash is not None
 
     async def upcoming(
-        self, session: AsyncSession, params: CursorParams, after: datetime | None = None
+        self, params: CursorParams, after: datetime | None = None
     ) -> CursorResult[TimetableSession]:
         """Sessions that have not ended yet, soonest first."""
         statement = (
@@ -143,7 +140,7 @@ class TimetableService(BaseService):
             )
         else:
             statement = statement.order_by(TimetableSession.starts_at, TimetableSession.id)
-        rows = list((await session.scalars(statement.limit(params.limit + 1))).all())
+        rows = list((await self.session.scalars(statement.limit(params.limit + 1))).all())
         has_more = len(rows) > params.limit
         items = rows[: params.limit]
         if params.direction == CursorDirection.PREVIOUS:

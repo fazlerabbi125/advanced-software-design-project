@@ -43,7 +43,7 @@ async def expire_waitlist_offers(db: AsyncSession, now: datetime) -> int:
     await db.rollback()
     redis = get_redis_client()
     publisher = BookingEventPublisher(redis)
-    service = BookingService(MembershipReader(redis))
+    service = BookingService(db, MembershipReader(redis))
     expired = 0
     for session_id in session_ids:
         timetable_session = await _lock_session(db, session_id)
@@ -69,9 +69,9 @@ async def expire_waitlist_offers(db: AsyncSession, now: datetime) -> int:
         for entry in lapsed:
             entry.status = WaitlistStatus.EXPIRED
         pending_notifications: list = []
-        await service.release_places(db, pending_notifications, timetable_session, len(lapsed), now)
+        await service.release_places(pending_notifications, timetable_session, len(lapsed), now)
         # One timetable session is one unit of work; save() rolls back if the commit fails.
-        await service.save(db)
+        await service.save()
         await publisher.publish_many(pending_notifications)
         expired += len(lapsed)
     return expired
@@ -101,7 +101,7 @@ async def detect_no_shows(db: AsyncSession, now: datetime) -> int:
 
     redis = get_redis_client()
     publisher = BookingEventPublisher(redis)
-    service = BookingService(MembershipReader(redis))
+    service = BookingService(db, MembershipReader(redis))
     marked = 0
     for session_id, booking_ids in by_session.items():
         timetable_session = await _lock_session(db, session_id)
@@ -119,8 +119,8 @@ async def detect_no_shows(db: AsyncSession, now: datetime) -> int:
         for booking in missed:
             booking.status = BookingStatus.NO_SHOW
         pending_notifications: list = []
-        await service.release_places(db, pending_notifications, timetable_session, len(missed), now)
-        await service.save(db)
+        await service.release_places(pending_notifications, timetable_session, len(missed), now)
+        await service.save()
         await publisher.publish_many(pending_notifications)
         marked += len(missed)
     return marked

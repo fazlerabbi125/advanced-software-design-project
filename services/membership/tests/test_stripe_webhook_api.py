@@ -35,7 +35,6 @@ class StripeWebhookEndpointTests(unittest.TestCase):
         app = FastAPI()
         app.include_router(router)
         app.dependency_overrides[get_stripe_webhook_service] = lambda: self.service
-        app.dependency_overrides[_session_dependency()] = lambda: object()
         self.client = TestClient(app)
         self.secret = get_settings().stripe_webhook_secret.get_secret_value()
 
@@ -77,9 +76,3 @@ class StripeWebhookEndpointTests(unittest.TestCase):
     def test_bad_signature_is_rejected(self) -> None:
         response = self.post(event("checkout.session.completed"), signature="t=1,v1=bad")
         self.assertEqual(response.status_code, 400)
-
-
-def _session_dependency():
-    from app.core.database import get_db_session
-
-    return get_db_session

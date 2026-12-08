@@ -2,7 +2,6 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, status
 
-from app.core.dependencies import DbSessionDep
 from app.core.exceptions import AppError, http_error
 from app.models.facilities import FaultStatus
 from app.modules.facilities.dependencies import FacilitiesServiceDep, StaffUser
@@ -24,12 +23,11 @@ router = APIRouter(prefix="/equipment", tags=["equipment"])
 )
 async def list_units(
     _: CurrentUser,
-    session: DbSessionDep,
     service: FacilitiesServiceDep,
     params: PageParamsDep,
     equipment_type: str | None = None,
 ) -> Any:
-    result = await service.list_units(session, params, equipment_type)
+    result = await service.list_units(params, equipment_type)
     return {"items": result.items, "meta": result.meta}
 
 
@@ -42,13 +40,10 @@ async def list_units(
 async def register_unit(
     payload: RegisterUnitRequest,
     _: StaffUser,
-    session: DbSessionDep,
     service: FacilitiesServiceDep,
 ) -> Any:
     try:
-        unit = await service.register_unit(
-            session, payload.name, payload.equipment_type, payload.zone
-        )
+        unit = await service.register_unit(payload.name, payload.equipment_type, payload.zone)
         return unit
     except AppError as error:
         raise http_error(error) from error
@@ -64,11 +59,10 @@ async def report_fault(
     unit_id: int,
     payload: ReportFaultRequest,
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: FacilitiesServiceDep,
 ) -> Any:
     try:
-        fault = await service.report_fault(session, unit_id, current_user.id, payload.description)
+        fault = await service.report_fault(unit_id, current_user.id, payload.description)
         return fault
     except AppError as error:
         raise http_error(error) from error
@@ -81,12 +75,11 @@ async def report_fault(
 )
 async def list_faults(
     _: StaffUser,
-    session: DbSessionDep,
     service: FacilitiesServiceDep,
     params: PageParamsDep,
     fault_status: Annotated[FaultStatus | None, Query(alias="status")] = None,
 ) -> Any:
-    result = await service.list_faults(session, params, fault_status)
+    result = await service.list_faults(params, fault_status)
     return {"items": result.items, "meta": result.meta}
 
 
@@ -98,11 +91,9 @@ async def list_faults(
         "or cancels the unit's future slots when it receives FaultConfirmed."
     ),
 )
-async def confirm_fault(
-    fault_id: int, staff: StaffUser, session: DbSessionDep, service: FacilitiesServiceDep
-) -> Any:
+async def confirm_fault(fault_id: int, staff: StaffUser, service: FacilitiesServiceDep) -> Any:
     try:
-        fault, _ = await service.confirm_fault(session, fault_id, staff.id, utc_now())
+        fault, _ = await service.confirm_fault(fault_id, staff.id, utc_now())
     except AppError as error:
         raise http_error(error) from error
     return fault
@@ -113,11 +104,9 @@ async def confirm_fault(
     response_model=FaultResponse,
     description="Dismiss a reported equipment fault.",
 )
-async def dismiss_fault(
-    fault_id: int, staff: StaffUser, session: DbSessionDep, service: FacilitiesServiceDep
-) -> Any:
+async def dismiss_fault(fault_id: int, staff: StaffUser, service: FacilitiesServiceDep) -> Any:
     try:
-        fault = await service.dismiss_fault(session, fault_id, staff.id)
+        fault = await service.dismiss_fault(fault_id, staff.id)
         return fault
     except AppError as error:
         raise http_error(error) from error
@@ -128,11 +117,9 @@ async def dismiss_fault(
     response_model=FaultResponse,
     description="Resolve a confirmed equipment fault.",
 )
-async def resolve_fault(
-    fault_id: int, staff: StaffUser, session: DbSessionDep, service: FacilitiesServiceDep
-) -> Any:
+async def resolve_fault(fault_id: int, staff: StaffUser, service: FacilitiesServiceDep) -> Any:
     try:
-        fault = await service.resolve_fault(session, fault_id, staff.id)
+        fault = await service.resolve_fault(fault_id, staff.id)
         return fault
     except AppError as error:
         raise http_error(error) from error
