@@ -2,7 +2,6 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
 
-from app.core.dependencies import DbSessionDep
 from app.core.exceptions import AppError, http_error
 from app.modules.bookings.dependencies import BookingServiceDep, EventPublisherDep
 from app.modules.bookings.schemas import (
@@ -37,14 +36,13 @@ def eligibility_error(error: AppError) -> HTTPException:
 async def create_booking(
     payload: CreateBookingRequest,
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: BookingServiceDep,
     publisher: EventPublisherDep,
 ) -> Any:
     pending_notifications: list = []
     try:
         booking = await service.create(
-            session, pending_notifications, current_user.id, payload.timetable_session_id
+            pending_notifications, current_user.id, payload.timetable_session_id
         )
     except AppError as error:
         # Only filled when the service saved something before refusing (an offer passed on
@@ -64,11 +62,10 @@ async def create_booking(
 )
 async def list_my_waitlist_entries(
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: BookingServiceDep,
     params: CursorParamsDep,
 ) -> Any:
-    result = await service.list_waitlist_for_user(session, current_user.id, params)
+    result = await service.list_waitlist_for_user(current_user.id, params)
     return {"items": result.items, "meta": result.meta}
 
 
@@ -81,15 +78,12 @@ async def list_my_waitlist_entries(
 async def accept_waitlist_offer(
     entry_id: int,
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: BookingServiceDep,
     publisher: EventPublisherDep,
 ) -> Any:
     pending_notifications: list = []
     try:
-        booking = await service.accept_offer(
-            session, pending_notifications, current_user.id, entry_id
-        )
+        booking = await service.accept_offer(pending_notifications, current_user.id, entry_id)
     except AppError as error:
         # Only filled when the service saved something before refusing (an offer passed on
         # to the next member), so publishing here never announces a rolled-back change.
@@ -106,11 +100,10 @@ async def accept_waitlist_offer(
 )
 async def list_my_bookings(
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: BookingServiceDep,
     params: CursorParamsDep,
 ) -> Any:
-    result = await service.list_for_user(session, current_user.id, params)
+    result = await service.list_for_user(current_user.id, params)
     return {"items": result.items, "meta": result.meta}
 
 
@@ -120,11 +113,10 @@ async def list_my_bookings(
 async def check_in_to_booking(
     booking_id: int,
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: BookingServiceDep,
 ) -> Any:
     try:
-        booking = await service.check_in(session, current_user.id, booking_id)
+        booking = await service.check_in(current_user.id, booking_id)
     except AppError as error:
         raise http_error(error) from error
     return booking
@@ -136,13 +128,12 @@ async def check_in_to_booking(
 async def cancel_booking(
     booking_id: int,
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: BookingServiceDep,
     publisher: EventPublisherDep,
 ) -> Any:
     pending_notifications: list = []
     try:
-        booking = await service.cancel(session, pending_notifications, current_user.id, booking_id)
+        booking = await service.cancel(pending_notifications, current_user.id, booking_id)
     except AppError as error:
         raise http_error(error) from error
     await publisher.publish_many(pending_notifications)

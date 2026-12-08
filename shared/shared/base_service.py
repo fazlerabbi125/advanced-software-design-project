@@ -2,24 +2,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class BaseService:
-    """Parent class for service classes that change data.
+    """Parent class for service classes; holds the request's database session.
 
-    Every service used in one request shares the same ``AsyncSession`` (FastAPI caches the
-    session dependency per request). So a public method that changes data ends with
-    ``await self.save(session, commit=commit)``:
-
-    - ``commit=True`` (the default) ends the unit of work and makes the changes permanent.
-    - ``commit=False`` only flushes, so a caller that chains dependent steps can commit them
-      together at the end. If a later step fails, nothing from the earlier steps is kept.
+    Providers build services from ``DbSessionDep``, which FastAPI caches per request, so every
+    service in one request shares one session. ``commit=False`` only flushes, letting the caller
+    commit dependent steps together; if a later step fails, none of them is kept.
     """
 
-    async def save(self, session: AsyncSession, *, commit: bool = True) -> None:
+    def __init__(self, session: AsyncSession) -> None:
+        self.session = session
+
+    async def save(self, *, commit: bool = True) -> None:
         """Commit (default) or flush; roll back and re-raise if the database rejects it."""
         try:
             if commit:
-                await session.commit()
+                await self.session.commit()
             else:
-                await session.flush()
+                await self.session.flush()
         except Exception:
-            await session.rollback()
+            await self.session.rollback()
             raise

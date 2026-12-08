@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import httpx
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db_session
 from app.core.redis import get_redis_client
@@ -51,11 +52,8 @@ class MembershipEventTests(DatabaseTestCase, RedisTestCase):
         await RedisTestCase.asyncSetUp(self)
         await DatabaseTestCase.asyncSetUp(self)
         self.publisher = MembershipPublisher(self.redis)
-        self.service = MembershipService(UniqueCheckoutGateway(), self.publisher)
-        self.webhook = StripeWebhookService(self.publisher)
         async with self.sessions() as session:
-            self.plan = await MembershipService().create_plan(
-                session,
+            self.plan = await MembershipService(session).create_plan(
                 name="Premium",
                 price_minor=7000,
                 currency="EUR",
@@ -73,17 +71,22 @@ class MembershipEventTests(DatabaseTestCase, RedisTestCase):
         await DatabaseTestCase.asyncTearDown(self)
         await RedisTestCase.asyncTearDown(self)
 
+    def memberships(self, session: AsyncSession) -> MembershipService:
+        return MembershipService(session, UniqueCheckoutGateway(), self.publisher)
+
+    def webhook(self, session: AsyncSession) -> StripeWebhookService:
+        return StripeWebhookService(session, self.publisher)
+
     async def events(self) -> list[str]:
         return [fields["type"] for _, fields in await self.redis.xrange(MEMBERSHIP_EVENT_STREAM)]
 
     async def purchase(self, user_id):
         async with self.sessions() as session:
-            return await self.service.purchase(session, user_id, self.plan.id)
+            return await self.memberships(session).purchase(user_id, self.plan.id)
 
     async def pay(self, checkout_id: str, event_id: str = "evt_1", paid: bool = True) -> str:
         async with self.sessions() as session:
-            return await self.webhook.process_checkout(
-                session,
+            return await self.webhook(session).process_checkout(
                 stripe_event_id=event_id,
                 stripe_session_id=checkout_id,
                 payment_succeeded=paid,
@@ -122,7 +125,7 @@ class MembershipEventTests(DatabaseTestCase, RedisTestCase):
         user_id = uuid4()
         await self.pay((await self.purchase(user_id)).payment.reference, "evt_first")
         async with self.sessions() as session:
-            renewal = await self.service.renew(session, user_id)
+            renewal = await self.memberships(session).renew(user_id)
         await self.pay(renewal.payment.reference, "evt_renewal")
         self.assertEqual((await self.events())[-1], "MembershipRenewed")
         snapshot = await read_snapshot(self.redis, membership_key(user_id))
@@ -154,14 +157,14 @@ class MembershipEventTests(DatabaseTestCase, RedisTestCase):
         user_id = uuid4()
         await self.pay((await self.purchase(user_id)).payment.reference)
         async with self.sessions() as session:
-            await self.service.cancel(session, user_id)
+            await self.memberships(session).cancel(user_id)
         snapshot = await read_snapshot(self.redis, membership_key(user_id))
         self.assertEqual(snapshot["status"], "none")
         self.assertEqual((await self.events())[-1], "MembershipCancelled")
 
     async def test_plan_update_rewrites_the_plan_key_with_a_newer_version(self) -> None:
         async with self.sessions() as session:
-            await self.service.update_plan(session, self.plan.id, weekly_booking_limit=12)
+            await self.memberships(session).update_plan(self.plan.id, weekly_booking_limit=12)
         self.assertEqual(await self.redis.hget(plan_key(self.plan.id), "version"), "2")
         plan = await read_snapshot(self.redis, plan_key(self.plan.id))
         self.assertEqual(plan["weekly_booking_limit"], 12)

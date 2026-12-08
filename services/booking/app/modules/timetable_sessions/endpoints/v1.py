@@ -2,7 +2,6 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import DbSessionDep
 from app.core.exceptions import AppError, http_error
 from app.modules.timetable_sessions.dependencies import TimetableServiceDep
 from app.modules.timetable_sessions.schemas import (
@@ -24,12 +23,11 @@ router = APIRouter(prefix="/sessions", tags=["sessions"])
 )
 async def create_session(
     payload: CreateSessionRequest,
-    session: DbSessionDep,
     service: TimetableServiceDep,
     _: Annotated[object, Depends(require_roles(UserRole.STAFF, UserRole.MANAGER))],
 ) -> Any:
     try:
-        timetable_session = await service.create(session, payload)
+        timetable_session = await service.create(payload)
         return timetable_session
     except AppError as error:
         raise http_error(error) from error
@@ -43,12 +41,11 @@ async def create_session(
 )
 async def generate_equipment_slots(
     payload: GenerateEquipmentSlotsRequest,
-    session: DbSessionDep,
     service: TimetableServiceDep,
     _: Annotated[object, Depends(require_roles(UserRole.STAFF, UserRole.MANAGER))],
 ) -> Any:
     try:
-        slots = await service.generate_equipment_slots(session, payload)
+        slots = await service.generate_equipment_slots(payload)
         return slots
     except AppError as error:
         raise http_error(error) from error
@@ -61,9 +58,8 @@ async def generate_equipment_slots(
 )
 async def list_upcoming_sessions(
     _: CurrentUser,
-    session: DbSessionDep,
     service: TimetableServiceDep,
     params: CursorParamsDep,
 ) -> Any:
-    result = await service.upcoming(session, params)
+    result = await service.upcoming(params)
     return {"items": result.items, "meta": result.meta}

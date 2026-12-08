@@ -6,8 +6,10 @@
 - A message is acknowledged (``XACK``) only after its handler succeeds. A failed message stays
   pending and is retried after an increasing, jittered delay (about 1, 2, 4, 8 s); after
   ``EVENT_MAX_DELIVERIES`` it moves to ``events:dead``.
-- Events are handled in order, so while one keeps failing, newer events for that service wait
-  behind it until it succeeds or is dead-lettered.
+- Messages in one read batch are handled one after another, but a failed message does not stop
+  the batch: a later message can complete before the earlier failed one succeeds on retry.
+  After a failure, each stream's pending messages are retried before new ones are read from
+  that stream; other streams keep reading new messages.
 - Delivery is at-least-once, so handlers must be idempotent (e.g. notification stores the
   event id with a unique constraint).
 """
@@ -172,7 +174,8 @@ class EventConsumer:
     async def handle_batches(
         self, batches: list[Any] | None, positions: Mapping[str, str]
     ) -> tuple[int, set[str]]:
-        """Handle every message read in one XREADGROUP call, in order.
+        """Handle each message read in one XREADGROUP call, one after another; a failure does
+        not stop the rest.
 
         Returns the most deliveries of any message that failed (0 = none failed) and the
         streams whose pending list still had messages.

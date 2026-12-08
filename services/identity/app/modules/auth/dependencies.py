@@ -20,8 +20,8 @@ def get_identity_publisher(redis: RedisClientDep) -> IdentityPublisher:
 IdentityPublisherDep = Annotated[IdentityPublisher, Depends(get_identity_publisher)]
 
 
-def get_auth_service(publisher: IdentityPublisherDep) -> AuthService:
-    return AuthService(publisher)
+def get_auth_service(session: DbSessionDep, publisher: IdentityPublisherDep) -> AuthService:
+    return AuthService(session, publisher)
 
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
@@ -29,7 +29,6 @@ AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 
 async def get_current_user(  # identity owns users, so it checks the database on every request
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-    session: DbSessionDep,
     service: AuthServiceDep,
 ) -> User:
     if credentials is None:
@@ -40,7 +39,7 @@ async def get_current_user(  # identity owns users, so it checks the database on
         payload = decode_token(credentials.credentials, expected_type="access")
     except ValueError as error:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(error)) from error
-    user = await service.get_user_by_id(session, payload["sub"])
+    user = await service.get_user_by_id(payload["sub"])
     if user is None or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"

@@ -2,7 +2,6 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.core.dependencies import DbSessionDep
 from app.core.exceptions import AppError, http_error
 from app.models.access import AccessEvent, AccessZone
 from app.modules.access.dependencies import (
@@ -30,7 +29,6 @@ router = APIRouter(prefix="/access", tags=["access"])
 )
 async def check_in(
     payload: CheckInRequest,
-    session: DbSessionDep,
     service: AccessServiceDep,
     current_user: CurrentUser,
 ) -> Any:
@@ -40,7 +38,7 @@ async def check_in(
             status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions"
         )
     try:
-        result = await service.check_in(session, member_id, payload.zone)
+        result = await service.check_in(member_id, payload.zone)
     except AppError as error:
         raise http_error(error) from error
     return result.access_log
@@ -54,13 +52,11 @@ async def check_in(
 )
 async def manual_check_in(
     payload: ManualCheckInRequest,
-    session: DbSessionDep,
     service: AccessServiceDep,
     staff: Annotated[Caller, Depends(require_roles(UserRole.STAFF, UserRole.MANAGER))],
 ) -> Any:
     try:
         result = await service.check_in(
-            session,
             payload.member_id,
             payload.zone,
             source="manual",
@@ -81,7 +77,6 @@ async def manual_check_in(
 )
 async def check_out(
     payload: CheckInRequest,
-    session: DbSessionDep,
     service: AccessServiceDep,
     current_user: CurrentUser,
 ) -> Any:
@@ -91,7 +86,7 @@ async def check_out(
             status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions"
         )
     try:
-        return await service.check_out(session, member_id, payload.zone)
+        return await service.check_out(member_id, payload.zone)
     except AppError as error:
         raise http_error(error) from error
 
@@ -112,12 +107,11 @@ async def current_occupancy(
 )
 async def device_check_in(
     payload: DeviceCheckInRequest,
-    session: DbSessionDep,
     service: ScannerCheckInServiceDep,
     scanner: AuthenticatedScannerDep,
 ) -> Any:
     try:
-        result = await service.check_in(session, payload, scanner)
+        result = await service.check_in(payload, scanner)
     except AppError as error:
         # The refused scan was already saved by the service.
         raise http_error(error) from error

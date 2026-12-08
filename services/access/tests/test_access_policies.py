@@ -27,7 +27,7 @@ class GymFloorPolicyTests(unittest.IsolatedAsyncioTestCase):
         member_id = uuid4()
 
         took_place = await GymFloorPolicy(memberships, occupancy).check(
-            MagicMock(), member_id, AccessZone.GYM_FLOOR
+            member_id, AccessZone.GYM_FLOOR
         )
 
         self.assertTrue(took_place)
@@ -39,9 +39,7 @@ class GymFloorPolicyTests(unittest.IsolatedAsyncioTestCase):
         memberships, occupancy = readers(False)
 
         with self.assertRaises(AppError) as raised:
-            await GymFloorPolicy(memberships, occupancy).check(
-                MagicMock(), uuid4(), AccessZone.GYM_FLOOR
-            )
+            await GymFloorPolicy(memberships, occupancy).check(uuid4(), AccessZone.GYM_FLOOR)
 
         self.assertEqual(raised.exception.status_code, HTTPStatus.FORBIDDEN)
         occupancy.enter.assert_not_awaited()
@@ -53,7 +51,7 @@ class VipAreaPolicyTests(unittest.IsolatedAsyncioTestCase):
 
         with self.assertRaises(AppError):
             await VipAreaPolicy(memberships, occupancy, capacity=8).check(
-                MagicMock(), uuid4(), AccessZone.VIP_SAUNA
+                uuid4(), AccessZone.VIP_SAUNA
             )
 
         self.assertEqual(
@@ -67,7 +65,7 @@ class VipAreaPolicyTests(unittest.IsolatedAsyncioTestCase):
 
         with self.assertRaisesRegex(AppError, "number 2 on the waiting list") as raised:
             await VipAreaPolicy(memberships, occupancy, capacity=8).check(
-                MagicMock(), uuid4(), AccessZone.VIP_SAUNA
+                uuid4(), AccessZone.VIP_SAUNA
             )
 
         self.assertEqual(raised.exception.status_code, HTTPStatus.CONFLICT)

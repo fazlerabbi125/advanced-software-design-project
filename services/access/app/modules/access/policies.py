@@ -4,7 +4,6 @@ from typing import Protocol
 from uuid import UUID
 
 from redis.exceptions import RedisError
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import AppError
 from app.models.access import AccessZone
@@ -18,7 +17,7 @@ logger = logging.getLogger(__name__)
 class AccessPolicy(Protocol):
     """A rule that decides whether a member may enter a zone."""
 
-    async def check(self, session: AsyncSession, member_id: UUID, zone: AccessZone) -> bool:
+    async def check(self, member_id: UUID, zone: AccessZone) -> bool:
         """Admit the member, or raise AppError to refuse entry.
 
         Returning normally means the member is let in and counted in the zone. Returns
@@ -39,7 +38,7 @@ class GymFloorPolicy:
         self.memberships = memberships
         self.occupancy = occupancy
 
-    async def check(self, session: AsyncSession, member_id: UUID, zone: AccessZone) -> bool:
+    async def check(self, member_id: UUID, zone: AccessZone) -> bool:
         if not await self.memberships.has_entitlement(
             member_id, MembershipEntitlement.GYM_FLOOR_ACCESS
         ):
@@ -68,7 +67,7 @@ class VipAreaPolicy:
         self.occupancy = occupancy
         self.capacity = capacity
 
-    async def check(self, session: AsyncSession, member_id: UUID, zone: AccessZone) -> bool:
+    async def check(self, member_id: UUID, zone: AccessZone) -> bool:
         if not await self.memberships.has_entitlement(
             member_id, MembershipEntitlement.VIP_AREA_ACCESS
         ):

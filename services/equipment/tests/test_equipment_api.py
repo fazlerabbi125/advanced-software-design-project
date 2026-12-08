@@ -69,9 +69,7 @@ class EquipmentApiTests(unittest.TestCase):
             "/equipment/2/faults", json={"description": "  The safety catch is bent "}
         )
         self.assertEqual(report.status_code, 201)
-        self.service.report_fault.assert_awaited_once_with(
-            ANY, 2, MEMBER_ID, "The safety catch is bent"
-        )
+        self.service.report_fault.assert_awaited_once_with(2, MEMBER_ID, "The safety catch is bent")
         self.assertEqual(self.client.get("/equipment").json()["items"][0]["name"], "Squat Rack 2")
 
         staff_only = (
@@ -89,7 +87,7 @@ class EquipmentApiTests(unittest.TestCase):
         )
         response = self.client.get("/equipment/faults?status=reported")
         self.assertEqual(response.status_code, 200)
-        self.service.list_faults.assert_awaited_once_with(ANY, ANY, FaultStatus.REPORTED)
+        self.service.list_faults.assert_awaited_once_with(ANY, FaultStatus.REPORTED)
         self.assertEqual(self.client.get("/equipment/faults?status=broken").status_code, 422)
 
     def test_report_validation_and_unknown_unit(self):
@@ -111,7 +109,7 @@ class EquipmentApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["status"], "confirmed")
         self.assertNotIn("moved_slots", response.json())
-        self.service.confirm_fault.assert_awaited_once_with(ANY, 7, STAFF_ID, ANY)
+        self.service.confirm_fault.assert_awaited_once_with(7, STAFF_ID, ANY)
 
     def test_fault_errors(self):
         for method, path in (
@@ -132,7 +130,7 @@ class EquipmentApiTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 201)
         self.service.register_unit.assert_awaited_once_with(
-            ANY, "Squat Rack 2", "Squat rack", "gym_floor"
+            "Squat Rack 2", "Squat rack", "gym_floor"
         )
         self.service.register_unit.side_effect = AppError("taken", 409)
         response = self.client.post(

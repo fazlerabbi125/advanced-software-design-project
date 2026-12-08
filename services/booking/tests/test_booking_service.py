@@ -45,8 +45,8 @@ class BookingServiceTests(DatabaseTestCase):
         self.clock.stop()
         await super().asyncTearDown()
 
-    def service(self):
-        return BookingService(self.memberships)
+    def service(self, session):
+        return BookingService(session, self.memberships)
 
     async def add_session(self, minutes=0, capacity=10):
         async with self.sessions() as session:
@@ -67,7 +67,7 @@ class BookingServiceTests(DatabaseTestCase):
         async with self.sessions() as session:
             # The service commits itself, including the waitlist place it keeps when the
             # session is full (it saves, then raises the conflict).
-            return await self.service().create(session, [], user_id or self.user_id, session_id)
+            return await self.service(session).create([], user_id or self.user_id, session_id)
 
     async def create(self, minutes=0):
         session_id = self.session_ids.get(minutes)
@@ -103,7 +103,7 @@ class BookingServiceTests(DatabaseTestCase):
     async def test_cancelled_slot_can_be_rebooked(self):
         first = await self.create()
         async with self.sessions() as session:
-            await self.service().cancel(session, [], self.user_id, first.id)
+            await self.service(session).cancel([], self.user_id, first.id)
             await session.commit()
         second = await self.create()
         self.assertEqual(first.id, second.id)
@@ -125,7 +125,7 @@ class BookingServiceTests(DatabaseTestCase):
         self.assertEqual(booking.timetable_session_id, session_id)
         self.assertEqual(await self.allocated(session_id), 1)
         async with self.sessions() as session:
-            await self.service().cancel(session, [], self.user_id, booking.id)
+            await self.service(session).cancel([], self.user_id, booking.id)
             await session.commit()
         self.assertEqual(await self.allocated(session_id), 0)
 
@@ -161,14 +161,14 @@ class BookingServiceTests(DatabaseTestCase):
         booking = await self.create()
         self.now.return_value = booking.starts_at  # the class is starting
         async with self.sessions() as session:
-            checked_in = await self.service().check_in(session, self.user_id, booking.id)
+            checked_in = await self.service(session).check_in(self.user_id, booking.id)
             await session.commit()
         self.assertEqual(checked_in.status, BookingStatus.CHECKED_IN)
         async with self.sessions() as session:
             with self.assertRaises(AppError):
-                await self.service().check_in(session, self.user_id, booking.id)
+                await self.service(session).check_in(self.user_id, booking.id)
             with self.assertRaises(AppError):
-                await self.service().cancel(session, [], self.user_id, booking.id)
+                await self.service(session).cancel([], self.user_id, booking.id)
 
     async def test_check_in_refused_outside_the_window(self):
         booking = await self.create()
@@ -180,11 +180,11 @@ class BookingServiceTests(DatabaseTestCase):
         self.now.return_value = booking.starts_at - timedelta(hours=1)
         async with self.sessions() as session:
             with self.assertRaisesRegex(AppError, "check-in opens at"):
-                await self.service().check_in(session, self.user_id, booking.id)
+                await self.service(session).check_in(self.user_id, booking.id)
         self.now.return_value = booking.starts_at + timedelta(minutes=30)
         async with self.sessions() as session:
             with self.assertRaisesRegex(AppError, "check-in has closed"):
-                await self.service().check_in(session, self.user_id, booking.id)
+                await self.service(session).check_in(self.user_id, booking.id)
         async with self.sessions() as session:
             unchanged = await session.get(Booking, booking.id)
             self.assertEqual(unchanged.status, BookingStatus.CONFIRMED)

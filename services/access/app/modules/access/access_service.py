@@ -31,17 +31,18 @@ class CheckInResult:
 class AccessService(BaseService):
     def __init__(
         self,
+        session: AsyncSession,
         occupancy: ZoneOccupancy,
         policies: Mapping[AccessZone, AccessPolicy],
         identity: IdentityReader,
     ):
+        super().__init__(session)
         self.occupancy = occupancy
         self.policies = policies
         self.identity = identity
 
     async def check_in(
         self,
-        session: AsyncSession,
         member_id: UUID,
         zone: AccessZone,
         source: str = "biometric",
@@ -65,7 +66,7 @@ class AccessService(BaseService):
         if policy is None:
             raise AppError("no access rule is set up for this zone", HTTPStatus.FORBIDDEN)
         # On success the policy has already counted the member in the zone.
-        took_new_place = await policy.check(session, member_id, zone)
+        took_new_place = await policy.check(member_id, zone)
 
         access_log = AccessLog(
             member_id=member_id,
@@ -76,9 +77,9 @@ class AccessService(BaseService):
             performed_by_staff_id=staff_id,
             staff_reason=reason,
         )
-        session.add(access_log)
+        self.session.add(access_log)
         try:
-            await self.save(session, commit=commit)
+            await self.save(commit=commit)
         except Exception:
             # The policy already counted the member in Redis; give the place back so a failed
             # save does not leave a phantom visitor taking a VIP place.
@@ -88,7 +89,7 @@ class AccessService(BaseService):
         return CheckInResult(access_log=access_log, took_new_place=took_new_place)
 
     async def check_out(
-        self, session: AsyncSession, member_id: UUID, zone: AccessZone, *, commit: bool = True
+        self, member_id: UUID, zone: AccessZone, *, commit: bool = True
     ) -> AccessLog:
         if not await self.occupancy.is_inside(zone.value, member_id):
             raise AppError("this member is not checked in to this zone", HTTPStatus.CONFLICT)
@@ -98,8 +99,8 @@ class AccessService(BaseService):
             zone=zone.value,
             occurred_at=utc_now(),
         )
-        session.add(access_log)
-        await self.save(session, commit=commit)
+        self.session.add(access_log)
+        await self.save(commit=commit)
         # Only free the place once the check-out is stored.
         await self.release_place(member_id, zone)
         return access_log
@@ -121,8 +122,8 @@ class AccessService(BaseService):
         counts = await gather(*(self.occupancy.count(zone.value) for zone in zones))
         return dict(zip((zone.value for zone in zones), counts, strict=True))
 
-    async def list_member_access(self, session: AsyncSession, member_id: UUID) -> list[AccessLog]:
-        result = await session.scalars(
+    async def list_member_access(self, member_id: UUID) -> list[AccessLog]:
+        result = await self.session.scalars(
             select(AccessLog)
             .where(AccessLog.member_id == member_id)
             .order_by(AccessLog.occurred_at.desc())

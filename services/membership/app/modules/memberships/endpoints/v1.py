@@ -2,7 +2,6 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
 
-from app.core.dependencies import DbSessionDep
 from app.modules.memberships.dependencies import MembershipServiceDep
 from app.modules.memberships.schemas import (
     CreatePlanRequest,
@@ -22,10 +21,8 @@ router = APIRouter(prefix="/memberships", tags=["memberships"])
 @router.get(
     "/plans", response_model=PageResponse[PlanResponse], description="List plans currently on sale."
 )
-async def list_plans(
-    session: DbSessionDep, service: MembershipServiceDep, params: PageParamsDep
-) -> Any:
-    result = await service.list_plans(session, params)
+async def list_plans(service: MembershipServiceDep, params: PageParamsDep) -> Any:
+    result = await service.list_plans(params)
     return {"items": result.items, "meta": result.meta}
 
 
@@ -35,12 +32,11 @@ async def list_plans(
     description="List all plans for managers.",
 )
 async def list_all_plans(
-    session: DbSessionDep,
     service: MembershipServiceDep,
     params: PageParamsDep,
     _: Annotated[object, Depends(require_roles(UserRole.MANAGER))],
 ) -> Any:
-    result = await service.list_all_plans(session, params)
+    result = await service.list_all_plans(params)
     return {"items": result.items, "meta": result.meta}
 
 
@@ -52,12 +48,11 @@ async def list_all_plans(
 )
 async def create_plan(
     payload: CreatePlanRequest,
-    session: DbSessionDep,
     service: MembershipServiceDep,
     _: Annotated[object, Depends(require_roles(UserRole.MANAGER))],
 ) -> Any:
     try:
-        plan = await service.create_plan(session, **payload.model_dump())
+        plan = await service.create_plan(**payload.model_dump())
     except AppError as error:
         raise http_error(error) from error
     return plan
@@ -69,14 +64,13 @@ async def create_plan(
 async def update_plan(
     plan_id: int,
     payload: UpdatePlanRequest,
-    session: DbSessionDep,
     service: MembershipServiceDep,
     _: Annotated[object, Depends(require_roles(UserRole.MANAGER))],
 ) -> Any:
     changes = payload.model_dump(exclude_none=True)
     entitlements = changes.pop("entitlements", None)
     try:
-        plan = await service.update_plan(session, plan_id, entitlements=entitlements, **changes)
+        plan = await service.update_plan(plan_id, entitlements=entitlements, **changes)
     except AppError as error:
         raise http_error(error) from error
     return plan
@@ -87,12 +81,11 @@ async def update_plan(
 )
 async def deactivate_plan(
     plan_id: int,
-    session: DbSessionDep,
     service: MembershipServiceDep,
     _: Annotated[object, Depends(require_roles(UserRole.MANAGER))],
 ) -> None:
     try:
-        await service.deactivate_plan(session, plan_id)
+        await service.deactivate_plan(plan_id)
     except AppError as error:
         raise http_error(error) from error
 
@@ -106,11 +99,10 @@ async def deactivate_plan(
 async def purchase_membership(
     payload: PurchaseRequest,
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: MembershipServiceDep,
 ) -> Any:
     try:
-        result = await service.purchase(session, current_user.id, payload.plan_id)
+        result = await service.purchase(current_user.id, payload.plan_id)
     except AppError as error:
         raise http_error(error) from error
     return result
@@ -121,11 +113,10 @@ async def purchase_membership(
 )
 async def list_my_memberships(
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: MembershipServiceDep,
     params: CursorParamsDep,
 ) -> Any:
-    result = await service.list_for_user(session, current_user.id, params)
+    result = await service.list_for_user(current_user.id, params)
     return {"items": result.items, "meta": result.meta}
 
 
@@ -134,11 +125,10 @@ async def list_my_memberships(
 )
 async def cancel_my_membership(
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: MembershipServiceDep,
 ) -> Any:
     try:
-        return await service.cancel(session, current_user.id)
+        return await service.cancel(current_user.id)
     except AppError as error:
         raise http_error(error) from error
 
@@ -150,11 +140,10 @@ async def cancel_my_membership(
 )
 async def renew_my_membership(
     current_user: CurrentUser,
-    session: DbSessionDep,
     service: MembershipServiceDep,
 ) -> Any:
     try:
-        result = await service.renew(session, current_user.id)
+        result = await service.renew(current_user.id)
     except AppError as error:
         raise http_error(error) from error
     return result

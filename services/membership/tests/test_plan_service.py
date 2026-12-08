@@ -56,8 +56,7 @@ class PlanServiceTests(DatabaseTestCase):
 
     async def create(self, name, price_minor=2500, window=1, limit=1, entitlements=(CLASS,)):
         async with self.sessions() as session:
-            return await MembershipService().create_plan(
-                session,
+            return await MembershipService(session).create_plan(
                 name=name,
                 price_minor=price_minor,
                 currency="EUR",
@@ -91,7 +90,7 @@ class PlanServiceTests(DatabaseTestCase):
             names = [
                 item.name
                 for item in (
-                    await MembershipService().list_plans(session, PageParams(page=1, limit=20))
+                    await MembershipService(session).list_plans(PageParams(page=1, limit=20))
                 ).items
             ]
         self.assertIn("Student", names)
@@ -102,8 +101,8 @@ class PlanServiceTests(DatabaseTestCase):
 
     async def test_update_changes_only_given_fields_and_replaces_entitlements(self):
         async with self.sessions() as session:
-            plan = await MembershipService().update_plan(
-                session, self.standard.id, weekly_booking_limit=6, entitlements={GYM, POOL}
+            plan = await MembershipService(session).update_plan(
+                self.standard.id, weekly_booking_limit=6, entitlements={GYM, POOL}
             )
 
         self.assertEqual(plan.weekly_booking_limit, 6)
@@ -114,8 +113,8 @@ class PlanServiceTests(DatabaseTestCase):
     async def test_every_plan_change_raises_its_version(self):
         self.assertEqual(self.standard.version, 1)
         async with self.sessions() as session:
-            plan = await MembershipService().update_plan(
-                session, self.standard.id, entitlements={GYM}
+            plan = await MembershipService(session).update_plan(
+                self.standard.id, entitlements={GYM}
             )
         # Only entitlement rows changed, but the plan row is updated too.
         self.assertEqual(plan.version, 2)
@@ -123,35 +122,32 @@ class PlanServiceTests(DatabaseTestCase):
     async def test_rename_checks_other_plans_but_allows_a_case_change(self):
         await self.create("Student")
         async with self.sessions() as session:
-            service = MembershipService()
+            service = MembershipService(session)
             with self.assertRaises(AppError):
-                await service.update_plan(session, self.standard.id, name="STUDENT")
-            plan = await service.update_plan(session, self.standard.id, name="STANDARD")
+                await service.update_plan(self.standard.id, name="STUDENT")
+            plan = await service.update_plan(self.standard.id, name="STANDARD")
         self.assertEqual(plan.name, "STANDARD")
 
     async def test_unknown_plan_and_unknown_fields_are_refused(self):
         async with self.sessions() as session:
-            service = MembershipService()
+            service = MembershipService(session)
             with self.assertRaises(AppError):
-                await service.update_plan(session, 99999, weekly_booking_limit=1)
+                await service.update_plan(99999, weekly_booking_limit=1)
             with self.assertRaises(AppError):
-                await service.update_plan(session, self.standard.id, id=5)
+                await service.update_plan(self.standard.id, id=5)
             with self.assertRaises(AppError):
-                await service.deactivate_plan(session, 99999)
+                await service.deactivate_plan(99999)
 
     async def test_deactivated_plan_is_off_sale_but_listed_for_managers(self):
         async with self.sessions() as session:
-            service = MembershipService()
-            await service.deactivate_plan(session, self.standard.id)
+            service = MembershipService(session)
+            await service.deactivate_plan(self.standard.id)
             on_sale = [
-                plan.id
-                for plan in (await service.list_plans(session, PageParams(page=1, limit=20))).items
+                plan.id for plan in (await service.list_plans(PageParams(page=1, limit=20))).items
             ]
             everything = {
                 plan.id: plan.is_active
-                for plan in (
-                    await service.list_all_plans(session, PageParams(page=1, limit=20))
-                ).items
+                for plan in (await service.list_all_plans(PageParams(page=1, limit=20))).items
             }
         self.assertNotIn(self.standard.id, on_sale)
         self.assertEqual(everything[self.standard.id], False)
@@ -173,7 +169,7 @@ class PlanServiceTests(DatabaseTestCase):
         )
 
         async with self.sessions() as session:
-            cancelled = await MembershipService().cancel(session, user_id)
+            cancelled = await MembershipService(session).cancel(user_id)
 
         self.assertEqual(cancelled.id, renewed_id)
         async with self.sessions() as session:
@@ -186,13 +182,13 @@ class PlanServiceTests(DatabaseTestCase):
                     )
                 ).all()
             )
-            service = MembershipService()
+            service = MembershipService(session)
             self.assertEqual([row.status for row in rows], [MembershipStatus.CANCELLED] * 2)
-            self.assertFalse(await service.has_active_membership(session, user_id, today))
-            self.assertFalse(await service.has_entitlement(session, user_id, GYM, today))
+            self.assertFalse(await service.has_active_membership(user_id, today))
+            self.assertFalse(await service.has_entitlement(user_id, GYM, today))
 
-            purchased = await MembershipService(PendingPaymentGateway()).purchase(
-                session, user_id, self.standard.id
+            purchased = await MembershipService(session, PendingPaymentGateway()).purchase(
+                user_id, self.standard.id
             )
             self.assertEqual(purchased.membership.status, MembershipStatus.PENDING)
 
@@ -207,15 +203,14 @@ class PlanServiceTests(DatabaseTestCase):
         )
 
         async with self.sessions() as session:
-            renewal = await MembershipService(PendingPaymentGateway("checkout-success")).renew(
-                session, user_id
-            )
+            renewal = await MembershipService(
+                session, PendingPaymentGateway("checkout-success")
+            ).renew(user_id)
             renewal_id = renewal.membership.id
             self.assertEqual(renewal.membership.renewed_from_membership_id, predecessor_id)
 
         async with self.sessions() as session:
-            outcome = await StripeWebhookService().process_checkout(
-                session,
+            outcome = await StripeWebhookService(session).process_checkout(
                 stripe_event_id="event-success",
                 stripe_session_id="checkout-success",
                 payment_succeeded=True,
@@ -227,8 +222,7 @@ class PlanServiceTests(DatabaseTestCase):
             renewal = await session.get(Membership, renewal_id)
             self.assertEqual(predecessor.status, MembershipStatus.CANCELLED)
             self.assertEqual(renewal.status, MembershipStatus.ACTIVE)
-            duplicate = await StripeWebhookService().process_checkout(
-                session,
+            duplicate = await StripeWebhookService(session).process_checkout(
                 stripe_event_id="event-success",
                 stripe_session_id="checkout-success",
                 payment_succeeded=True,
@@ -247,14 +241,13 @@ class PlanServiceTests(DatabaseTestCase):
         )
 
         async with self.sessions() as session:
-            renewal = await MembershipService(PendingPaymentGateway("checkout-failure")).renew(
-                session, user_id
-            )
+            renewal = await MembershipService(
+                session, PendingPaymentGateway("checkout-failure")
+            ).renew(user_id)
             renewal_id = renewal.membership.id
 
         async with self.sessions() as session:
-            outcome = await StripeWebhookService().process_checkout(
-                session,
+            outcome = await StripeWebhookService(session).process_checkout(
                 stripe_event_id="event-failure",
                 stripe_session_id="checkout-failure",
                 payment_succeeded=False,
@@ -278,8 +271,8 @@ class PlanServiceTests(DatabaseTestCase):
         )
 
         async with self.sessions() as session:
-            renewal = await MembershipService(PendingPaymentGateway("checkout-expired")).renew(
-                session, user_id
-            )
+            renewal = await MembershipService(
+                session, PendingPaymentGateway("checkout-expired")
+            ).renew(user_id)
 
         self.assertIsNone(renewal.membership.renewed_from_membership_id)

@@ -60,12 +60,12 @@ class NotificationService(BaseService):
     one notification per event and then pushes it to the member's live SSE stream.
     """
 
-    def __init__(self, publisher: NotificationPublisher) -> None:
+    def __init__(self, session: AsyncSession, publisher: NotificationPublisher) -> None:
+        super().__init__(session)
         self.publisher = publisher
 
     async def record_event(
         self,
-        session: AsyncSession,
         *,
         source_event_id: str,
         user_id: UUID,
@@ -75,7 +75,7 @@ class NotificationService(BaseService):
     ) -> Notification | None:
         """Store the notification for one event. Returns None if this event was already
         stored (the stream delivers at least once)."""
-        notification_id = await session.scalar(
+        notification_id = await self.session.scalar(
             insert(Notification)
             .values(
                 source_event_id=source_event_id,
@@ -88,29 +88,30 @@ class NotificationService(BaseService):
         )
         if notification_id is None:
             return None
-        notification = await session.get(Notification, notification_id)
-        await self.save(session, commit=commit)
+        notification = await self.session.get(Notification, notification_id)
+        await self.save(commit=commit)
         if commit:
             await self.publisher.publish_many([notification])
         return notification
 
 
 class NotificationFeed(BaseService):
-    def __init__(self, redis: Redis) -> None:
+    def __init__(self, session: AsyncSession, redis: Redis) -> None:
+        super().__init__(session)
         self.redis = redis
 
-    async def unread_for_user(self, session: AsyncSession, user_id: UUID) -> list[Notification]:
+    async def unread_for_user(self, user_id: UUID) -> list[Notification]:
         statement = (
             select(Notification)
             .where(Notification.user_id == user_id, Notification.is_read.is_(False))
             .order_by(Notification.created_at, Notification.id)
         )
-        return list((await session.scalars(statement)).all())
+        return list((await self.session.scalars(statement)).all())
 
     async def mark_read(
-        self, session: AsyncSession, user_id: UUID, notification_id: int, *, commit: bool = True
+        self, user_id: UUID, notification_id: int, *, commit: bool = True
     ) -> Notification | None:
-        notification = await session.scalar(
+        notification = await self.session.scalar(
             select(Notification).where(
                 Notification.id == notification_id, Notification.user_id == user_id
             )
@@ -120,22 +121,20 @@ class NotificationFeed(BaseService):
         if not notification.is_read:
             notification.is_read = True
             notification.read_at = utc_now()
-            await self.save(session, commit=commit)
+            await self.save(commit=commit)
         return notification
 
-    async def stream(
-        self, session: AsyncSession, user_id: UUID, is_disconnected: Any
-    ) -> AsyncIterator[ServerSentEvent]:
+    async def stream(self, user_id: UUID, is_disconnected: Any) -> AsyncIterator[ServerSentEvent]:
         pubsub = self.redis.pubsub()
         await pubsub.subscribe(NotificationPublisher.channel(user_id))
         try:
             unread = [
                 (NotificationPublisher.payload(notification), notification.id)
-                for notification in await self.unread_for_user(session, user_id)
+                for notification in await self.unread_for_user(user_id)
             ]
             # Release the read transaction (and its pooled connection) before the long-lived
             # live loop; this is not error handling.
-            await session.rollback()
+            await self.session.rollback()
             for payload, notification_id in unread:
                 yield ServerSentEvent(
                     raw_data=payload, event="notification", id=str(notification_id)

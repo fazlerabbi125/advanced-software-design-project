@@ -14,7 +14,7 @@ class AuthServiceTests(unittest.IsolatedAsyncioTestCase):
             "app.modules.auth.service.decode_token", side_effect=ValueError("invalid token")
         ):
             with self.assertRaises(AppError) as raised:
-                await AuthService().rotate_refresh_token(session, "invalid")
+                await AuthService(session).rotate_refresh_token("invalid")
 
         self.assertEqual(raised.exception.status_code, HTTPStatus.UNAUTHORIZED)
         session.scalar.assert_not_awaited()

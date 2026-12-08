@@ -38,8 +38,8 @@ class BookingEventTests(unittest.IsolatedAsyncioTestCase):
         session.flush = AsyncMock(side_effect=flush)
         pending: list = []
 
-        await BookingService(MagicMock())._record_booking(
-            session, pending, booking, EventType.BOOKING_CONFIRMED
+        await BookingService(session, MagicMock())._record_booking(
+            pending, booking, EventType.BOOKING_CONFIRMED
         )
 
         # Collected only: nothing is published until the caller has committed.

@@ -125,9 +125,9 @@ class NotificationFeedTests(unittest.IsolatedAsyncioTestCase):
         redis.pubsub.return_value = pubsub
         session = MagicMock()
         session.rollback = AsyncMock()
-        feed = NotificationFeed(redis)
+        feed = NotificationFeed(session, redis)
         feed.unread_for_user = AsyncMock(return_value=[])
-        stream = feed.stream(session, uuid4(), AsyncMock(return_value=False))
+        stream = feed.stream(uuid4(), AsyncMock(return_value=False))
         pending_event = asyncio.create_task(anext(stream))
 
         await pubsub.polling.wait()
@@ -150,9 +150,9 @@ class NotificationFeedTests(unittest.IsolatedAsyncioTestCase):
         redis.pubsub.return_value = pubsub
         session = MagicMock()
         session.rollback = AsyncMock()
-        feed = NotificationFeed(redis)
+        feed = NotificationFeed(session, redis)
         feed.unread_for_user = AsyncMock(return_value=[notification])
-        stream = feed.stream(session, notification.user_id, AsyncMock(return_value=True))
+        stream = feed.stream(notification.user_id, AsyncMock(return_value=True))
 
         await anext(stream)
         with self.assertRaisesRegex(RuntimeError, "unsubscribe failed"):
@@ -172,9 +172,9 @@ class NotificationFeedTests(unittest.IsolatedAsyncioTestCase):
             state["expired"] = True
 
         session.rollback = AsyncMock(side_effect=rollback)
-        feed = NotificationFeed(redis)
+        feed = NotificationFeed(session, redis)
         feed.unread_for_user = AsyncMock(return_value=[notification])
-        stream = feed.stream(session, uuid4(), AsyncMock(return_value=True))
+        stream = feed.stream(uuid4(), AsyncMock(return_value=True))
 
         replay = await anext(stream)
         await stream.aclose()
@@ -191,11 +191,11 @@ class NotificationFeedTests(unittest.IsolatedAsyncioTestCase):
         redis.pubsub.return_value = pubsub
         session = MagicMock()
         session.rollback = AsyncMock()
-        feed = NotificationFeed(redis)
+        feed = NotificationFeed(session, redis)
         feed.unread_for_user = AsyncMock(return_value=[unread])
         disconnected = AsyncMock(side_effect=[False, True])
 
-        stream = feed.stream(session, unread.user_id, disconnected)
+        stream = feed.stream(unread.user_id, disconnected)
         replay = await anext(stream)
         forwarded = await anext(stream)
         await stream.aclose()

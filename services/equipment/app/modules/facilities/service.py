@@ -28,12 +28,12 @@ def normalise_equipment_type(value: str) -> str:
 
 
 class FacilitiesService(BaseService):
-    def __init__(self, publisher: EquipmentPublisher) -> None:
+    def __init__(self, session: AsyncSession, publisher: EquipmentPublisher) -> None:
+        super().__init__(session)
         self.publisher = publisher
 
     async def register_unit(
         self,
-        session: AsyncSession,
         name: str,
         equipment_type: str,
         zone: str,
@@ -41,7 +41,7 @@ class FacilitiesService(BaseService):
         commit: bool = True,
     ) -> EquipmentUnit:
         name = name.strip()
-        taken = await session.scalar(
+        taken = await self.session.scalar(
             select(EquipmentUnit.id).where(func.lower(EquipmentUnit.name) == name.lower())
         )
         if taken is not None:
@@ -49,9 +49,9 @@ class FacilitiesService(BaseService):
         unit = EquipmentUnit(
             name=name, equipment_type=normalise_equipment_type(equipment_type), zone=zone
         )
-        session.add(unit)
+        self.session.add(unit)
         try:
-            await self.save(session, commit=commit)
+            await self.save(commit=commit)
         except IntegrityError as error:
             # Another request registered the same name between the check and the insert.
             raise AppError(f"a unit called {name!r} already exists", HTTPStatus.CONFLICT) from error
@@ -60,13 +60,13 @@ class FacilitiesService(BaseService):
         return unit
 
     async def list_units(
-        self, session: AsyncSession, params: PageParams, equipment_type: str | None = None
+        self, params: PageParams, equipment_type: str | None = None
     ) -> PageResult[EquipmentUnit]:
         filters = []
         if equipment_type is not None:
             filters.append(EquipmentUnit.equipment_type == normalise_equipment_type(equipment_type))
         total_count = (
-            await session.scalar(select(func.count(EquipmentUnit.id)).where(*filters)) or 0
+            await self.session.scalar(select(func.count(EquipmentUnit.id)).where(*filters)) or 0
         )
         statement = (
             select(EquipmentUnit)
@@ -76,7 +76,7 @@ class FacilitiesService(BaseService):
             .limit(params.limit)
         )
         return PageResult(
-            items=list((await session.scalars(statement)).all()),
+            items=list((await self.session.scalars(statement)).all()),
             meta=PageMeta(
                 page=params.page,
                 limit=params.limit,
@@ -85,40 +85,39 @@ class FacilitiesService(BaseService):
             ),
         )
 
-    async def get_unit(self, session: AsyncSession, unit_id: int) -> EquipmentUnit:
-        unit = await session.get(EquipmentUnit, unit_id)
+    async def get_unit(self, unit_id: int) -> EquipmentUnit:
+        unit = await self.session.get(EquipmentUnit, unit_id)
         if unit is None:
             raise AppError("equipment unit was not found", HTTPStatus.NOT_FOUND)
         return unit
 
     async def report_fault(
         self,
-        session: AsyncSession,
         unit_id: int,
         reporter_id: UUID,
         description: str,
         *,
         commit: bool = True,
     ) -> EquipmentFault:
-        await self.get_unit(session, unit_id)
+        await self.get_unit(unit_id)
         fault = EquipmentFault(
             unit_id=unit_id,
             reported_by_id=reporter_id,
             description=description.strip(),
             status=FaultStatus.REPORTED,
         )
-        session.add(fault)
-        await self.save(session, commit=commit)
+        self.session.add(fault)
+        await self.save(commit=commit)
         return fault
 
     async def list_faults(
-        self, session: AsyncSession, params: PageParams, status: FaultStatus | None = None
+        self, params: PageParams, status: FaultStatus | None = None
     ) -> PageResult[EquipmentFault]:
         filters = []
         if status is not None:
             filters.append(EquipmentFault.status == status)
         total_count = (
-            await session.scalar(select(func.count(EquipmentFault.id)).where(*filters)) or 0
+            await self.session.scalar(select(func.count(EquipmentFault.id)).where(*filters)) or 0
         )
         statement = (
             select(EquipmentFault)
@@ -128,7 +127,7 @@ class FacilitiesService(BaseService):
             .limit(params.limit)
         )
         return PageResult(
-            items=list((await session.scalars(statement)).all()),
+            items=list((await self.session.scalars(statement)).all()),
             meta=PageMeta(
                 page=params.page,
                 limit=params.limit,
@@ -139,7 +138,6 @@ class FacilitiesService(BaseService):
 
     async def confirm_fault(
         self,
-        session: AsyncSession,
         fault_id: int,
         staff_id: UUID,
         now: datetime | None = None,
@@ -152,41 +150,41 @@ class FacilitiesService(BaseService):
         other units of the same type, so two faults confirmed at once cannot move slots onto
         the same unit.
         """
-        fault = await self._locked_fault(session, fault_id, FaultStatus.REPORTED)
-        unit = await session.scalar(
+        fault = await self._locked_fault(fault_id, FaultStatus.REPORTED)
+        unit = await self.session.scalar(
             select(EquipmentUnit).where(EquipmentUnit.id == fault.unit_id).with_for_update()
         )
         fault.status = FaultStatus.CONFIRMED
         fault.reviewed_by_id = staff_id
         fault.reviewed_at = now or utc_now()
         unit.in_service = False
-        await self.save(session, commit=commit)
+        await self.save(commit=commit)
         if commit:
             await self.publisher.fault_confirmed(fault)
         return fault, unit
 
     async def dismiss_fault(
-        self, session: AsyncSession, fault_id: int, staff_id: UUID, *, commit: bool = True
+        self, fault_id: int, staff_id: UUID, *, commit: bool = True
     ) -> EquipmentFault:
-        fault = await self._locked_fault(session, fault_id, FaultStatus.REPORTED)
+        fault = await self._locked_fault(fault_id, FaultStatus.REPORTED)
         fault.status = FaultStatus.DISMISSED
         fault.reviewed_by_id = staff_id
         fault.reviewed_at = utc_now()
-        await self.save(session, commit=commit)
+        await self.save(commit=commit)
         return fault
 
     async def resolve_fault(
-        self, session: AsyncSession, fault_id: int, staff_id: UUID, *, commit: bool = True
+        self, fault_id: int, staff_id: UUID, *, commit: bool = True
     ) -> EquipmentFault:
         """Mark a confirmed fault repaired; the unit returns once it has no other open fault."""
-        fault = await self._locked_fault(session, fault_id, FaultStatus.CONFIRMED)
+        fault = await self._locked_fault(fault_id, FaultStatus.CONFIRMED)
         fault.status = FaultStatus.RESOLVED
         fault.resolved_by_id = staff_id
         fault.resolved_at = utc_now()
-        unit = await session.scalar(
+        unit = await self.session.scalar(
             select(EquipmentUnit).where(EquipmentUnit.id == fault.unit_id).with_for_update()
         )
-        still_faulty = await session.scalar(
+        still_faulty = await self.session.scalar(
             select(func.count(EquipmentFault.id)).where(
                 EquipmentFault.unit_id == unit.id,
                 EquipmentFault.status == FaultStatus.CONFIRMED,
@@ -196,15 +194,13 @@ class FacilitiesService(BaseService):
         repaired = not still_faulty and not unit.in_service
         if repaired:
             unit.in_service = True
-        await self.save(session, commit=commit)
+        await self.save(commit=commit)
         if commit and repaired:
             await self.publisher.unit_repaired(unit)
         return fault
 
-    async def _locked_fault(
-        self, session: AsyncSession, fault_id: int, expected: FaultStatus
-    ) -> EquipmentFault:
-        fault = await session.scalar(
+    async def _locked_fault(self, fault_id: int, expected: FaultStatus) -> EquipmentFault:
+        fault = await self.session.scalar(
             select(EquipmentFault).where(EquipmentFault.id == fault_id).with_for_update()
         )
         if fault is None:

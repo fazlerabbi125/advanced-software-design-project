@@ -68,7 +68,7 @@ async def take_unit_out_of_service(event: Event) -> None:
         if not unit.in_service:
             return  # Already handled: the same event can arrive twice.
         unit.in_service = False
-        outcome = await UnitOutageHandler().handle(db, unit, utc_now())  # commits
+        outcome = await UnitOutageHandler(db).handle(unit, utc_now())  # commits
         cancelled_ids = [item.booking_id for item in outcome.cancelled]
         cancelled = (
             (await db.scalars(select(Booking).where(Booking.id.in_(cancelled_ids)))).all()

@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, status
 
 from app.core.config import get_settings
-from app.core.dependencies import RedisClientDep
+from app.core.dependencies import DbSessionDep, RedisClientDep
 from app.models.access import AccessZone
 from app.modules.access.access_service import AccessService
 from app.modules.access.occupancy import ZoneOccupancy, get_zone_occupancy
@@ -44,11 +44,12 @@ AccessPoliciesDep = Annotated[Mapping[AccessZone, AccessPolicy], Depends(get_acc
 
 
 def get_access_service(
+    session: DbSessionDep,
     occupancy: ZoneOccupancyDep,
     policies: AccessPoliciesDep,
     identity: IdentityReaderDep,
 ) -> AccessService:
-    return AccessService(occupancy, policies, identity)
+    return AccessService(session, occupancy, policies, identity)
 
 
 def get_authenticated_scanner(
@@ -69,9 +70,9 @@ AccessServiceDep = Annotated[AccessService, Depends(get_access_service)]
 
 
 def get_scanner_check_in_service(
-    access: AccessServiceDep, identity: IdentityReaderDep
+    session: DbSessionDep, access: AccessServiceDep, identity: IdentityReaderDep
 ) -> ScannerCheckInService:
-    return ScannerCheckInService(access, identity)
+    return ScannerCheckInService(session, access, identity)
 
 
 ScannerCheckInServiceDep = Annotated[ScannerCheckInService, Depends(get_scanner_check_in_service)]

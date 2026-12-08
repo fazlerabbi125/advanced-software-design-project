@@ -448,6 +448,15 @@ uv run --env-file ../../.env alembic upgrade head
 uv run --env-file ../../.env fastapi dev app/main.py --port 8001
 ```
 
+To create every service's `.venv` (and the shared package's) from the repository root in one go:
+
+```powershell
+foreach ($p in "shared","services/identity","services/membership","services/notification","services/booking","services/access","services/equipment") { uv sync --all-groups --project $p }
+```
+
+In VS Code, open `bfs-gym.code-workspace` (*File > Open Workspace from File*) so each service is
+analysed with its own `.venv`.
+
 ### Enable Stripe webhook forwarding
 
 For the full Docker stack, start the Stripe CLI sidecar:

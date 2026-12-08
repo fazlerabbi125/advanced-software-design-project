@@ -24,13 +24,15 @@ class AuthenticatedScanner:
 class ScannerCheckInService(BaseService):
     """Applies trusted scanner matches without loading every member profile."""
 
-    def __init__(self, access: AccessService, identity: IdentityReader) -> None:
+    def __init__(
+        self, session: AsyncSession, access: AccessService, identity: IdentityReader
+    ) -> None:
+        super().__init__(session)
         self.access = access
         self.identity = identity
 
     async def check_in(
         self,
-        session: AsyncSession,
         payload: DeviceCheckInRequest,
         scanner: AuthenticatedScanner,
         *,
@@ -39,22 +41,20 @@ class ScannerCheckInService(BaseService):
         """Check a scanned member in. A refused scan is saved as a DeniedAccessAttempt before
         the error is raised, so every refusal is audited."""
         if payload.confidence < get_settings().biometric_min_confidence:
-            await self._record_denial(session, payload, scanner, DeniedAccessReason.LOW_CONFIDENCE)
-            await self.save(session, commit=commit)
+            await self._record_denial(payload, scanner, DeniedAccessReason.LOW_CONFIDENCE)
+            await self.save(commit=commit)
             raise AppError("biometric confidence is too low", HTTPStatus.FORBIDDEN)
 
         # Identity owns biometric templates; its snapshot maps a template to its member.
         member_id = await self.identity.user_for_template(payload.template_id)
         if member_id is None:
-            await self._record_denial(
-                session, payload, scanner, DeniedAccessReason.UNKNOWN_TEMPLATE
-            )
-            await self.save(session, commit=commit)
+            await self._record_denial(payload, scanner, DeniedAccessReason.UNKNOWN_TEMPLATE)
+            await self.save(commit=commit)
             raise AppError("unknown biometric template", HTTPStatus.FORBIDDEN)
 
         try:
             return await self.access.check_in(
-                session, member_id, scanner.zone, source="face_recognition", commit=commit
+                member_id, scanner.zone, source="face_recognition", commit=commit
             )
         except AppError as error:
             reason = (
@@ -62,18 +62,17 @@ class ScannerCheckInService(BaseService):
                 if error.status_code == HTTPStatus.CONFLICT
                 else DeniedAccessReason.ACCESS_DENIED
             )
-            await self._record_denial(session, payload, scanner, reason)
-            await self.save(session, commit=commit)
+            await self._record_denial(payload, scanner, reason)
+            await self.save(commit=commit)
             raise
 
     async def _record_denial(
         self,
-        session: AsyncSession,
         payload: DeviceCheckInRequest,
         scanner: AuthenticatedScanner,
         reason: DeniedAccessReason,
     ) -> None:
-        session.add(
+        self.session.add(
             DeniedAccessAttempt(
                 biometric_template_id=payload.template_id,
                 scanner_key_fingerprint=scanner.key_fingerprint,
