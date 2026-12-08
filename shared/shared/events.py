@@ -47,10 +47,14 @@ class EventType(StrEnum):
     MEMBERSHIP_CANCELLED = "MembershipCancelled"
     PAYMENT_FAILED = "PaymentFailed"
     PLAN_CHANGED = "PlanChanged"
-    # Published by booking once its owner moves it to events.
+    # Published by booking.
     BOOKING_CONFIRMED = "BookingConfirmed"
     BOOKING_CANCELLED = "BookingCancelled"
     WAITLIST_OFFERED = "WaitlistOffered"
+    # Published by equipment.
+    UNIT_REGISTERED = "UnitRegistered"
+    FAULT_CONFIRMED = "FaultConfirmed"
+    UNIT_REPAIRED = "UnitRepaired"
 
 
 def stream_name(service: str) -> str:

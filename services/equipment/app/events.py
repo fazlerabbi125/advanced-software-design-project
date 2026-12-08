@@ -18,13 +18,8 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.models.facilities import EquipmentFault, EquipmentUnit
-from app.shared.constants import (
-    EQUIPMENT_EVENT_STREAM,
-    FAULT_CONFIRMED,
-    UNIT_REGISTERED,
-    UNIT_REPAIRED,
-)
-from shared.events import Event, publish
+from app.shared.constants import EQUIPMENT_EVENT_STREAM
+from shared.events import Event, EventType, publish
 
 logger = logging.getLogger(__name__)
 
@@ -43,15 +38,18 @@ class EquipmentPublisher:
         self.redis = redis
 
     async def unit_registered(self, unit: EquipmentUnit) -> None:
-        await self._publish(Event(type=UNIT_REGISTERED, data=unit_data(unit)))
+        await self._publish(Event(type=EventType.UNIT_REGISTERED, data=unit_data(unit)))
 
     async def fault_confirmed(self, fault: EquipmentFault) -> None:
         await self._publish(
-            Event(type=FAULT_CONFIRMED, data={"unit_id": fault.unit_id, "fault_id": fault.id})
+            Event(
+                type=EventType.FAULT_CONFIRMED,
+                data={"unit_id": fault.unit_id, "fault_id": fault.id},
+            )
         )
 
     async def unit_repaired(self, unit: EquipmentUnit) -> None:
-        await self._publish(Event(type=UNIT_REPAIRED, data={"unit_id": unit.id}))
+        await self._publish(Event(type=EventType.UNIT_REPAIRED, data={"unit_id": unit.id}))
 
     async def _publish(self, event: Event) -> None:
         try:

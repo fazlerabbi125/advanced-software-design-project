@@ -51,6 +51,11 @@ names applied to every framework feature. The role names use the course/GoF
 terminology. A class can play more than one practical role, but each mapping below
 identifies the important collaboration in the code.
 
+The paths below are in the Part 1 `app/` on the `monolith` branch. In Part 2 each module moved into the
+service that owns it, for example `app/modules/access/policies.py` is
+`services/access/app/modules/access/policies.py`. The Observer between booking or
+membership and notifications became events between services (Redis Streams).
+
 ### Strategy — choose an access rule without changing the check-in workflow
 
 **Intent:** encapsulate interchangeable behaviours behind one interface. This keeps
@@ -577,10 +582,10 @@ The Part 1 tests are in `tests/` on `main` and run from the repository root with
 | Use-case diagrams | Report section 4.2 |
 | UML diagram sources (PlantUML and Mermaid) | [`docs/diagrams/`](docs/diagrams/README.md) |
 | Design-pattern roles and code mapping | [Design Patterns Used](#design-patterns-used) |
-| Automated tests | `tests/` directory (Unit, Integration, and DB tests) |
+| Automated tests | Part 1: `tests/` on `main`; Part 2: `shared/tests/` and `services/*/tests/` (Unit, Integration, and DB tests) |
 | CI/CD | `.github/workflows/ci.yml` (Lint, DB Integration Tests, Metrics) |
 | Metrics + refactoring | `BookingService.create` refactored (complexity 10 -> 2), Radon CI job |
-| AI Chain of Responsibility (Feature A) | `app/modules/members/photo_validation.py` *(OpenCV photo quality check)* |
+| AI Chain of Responsibility (Feature A) | `app/modules/members/photo_validation.py` on `main`; `services/identity/app/modules/members/photo_validation.py` in Part 2 *(OpenCV photo quality check)* |
 | Part 2: microservices | `services/`, `shared/`, `gateway/`, `compose.yml` |
 | Part 2: decomposition, MicroValid scores and OCL | `docs/msa/` |
 | Part 2: CI per service and metrics | `.github/workflows/ci.yml` |
