@@ -1,0 +1,1383 @@
+[
+ {
+  "op": "POST /api/v1/auth/register",
+  "name": "register",
+  "tag": "auth",
+  "concept": "Reservation",
+  "group": "Reservation",
+  "detail": [
+   [
+    "register",
+    "Reservation",
+    0.71
+   ],
+   [
+    "auth",
+    "Barcode",
+    0.17
+   ],
+   [
+    "register",
+    "Reservation",
+    0.71
+   ],
+   [
+    "RegisterRequest",
+    "Reservation",
+    0.71
+   ],
+   [
+    "UserResponse",
+    "UserInteraction",
+    0.5
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/auth/login",
+  "name": "login",
+  "tag": "auth",
+  "concept": "GameServer",
+  "group": "GameServer",
+  "detail": [
+   [
+    "login",
+    "GameServer",
+    0.5
+   ],
+   [
+    "auth",
+    "Barcode",
+    0.17
+   ],
+   [
+    "login",
+    "GameServer",
+    0.5
+   ],
+   [
+    "LoginRequest",
+    "GameServer",
+    0.5
+   ],
+   [
+    "TokenResponse",
+    "House",
+    0.54
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/auth/refresh",
+  "name": "refresh",
+  "tag": "auth",
+  "concept": "Barcode",
+  "group": "MediaObject",
+  "detail": [
+   [
+    "refresh",
+    "Barcode",
+    0.28
+   ],
+   [
+    "auth",
+    "Barcode",
+    0.17
+   ],
+   [
+    "refresh",
+    "Barcode",
+    0.28
+   ],
+   [
+    "RefreshRequest",
+    "Barcode",
+    0.28
+   ],
+   [
+    "TokenResponse",
+    "House",
+    0.54
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/members/me/biometric-image",
+  "name": "upload_biometric_image",
+  "tag": "members",
+  "concept": "ImageObject",
+  "group": "MediaObject",
+  "detail": [
+   [
+    "upload_biometric_image",
+    "SpreadsheetDigitalDocument",
+    0.49
+   ],
+   [
+    "members",
+    "Audience",
+    0.67
+   ],
+   [
+    "biometric-image",
+    "ImageObject",
+    0.62
+   ],
+   [
+    "Body_upload_biometric_image_api_v1_members_me_biometric_image_post",
+    "VisualArtsEvent",
+    0.31
+   ],
+   [
+    "BiometricImageResponse",
+    "ImageObject",
+    0.62
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/memberships/plans",
+  "name": "list_plans",
+  "tag": "memberships",
+  "concept": "Order",
+  "group": "Order",
+  "detail": [
+   [
+    "list_plans",
+    "Order",
+    0.72
+   ],
+   [
+    "memberships",
+    "Periodical",
+    0.73
+   ],
+   [
+    "plans",
+    "Order",
+    0.72
+   ],
+   [
+    "limit",
+    "Quantity",
+    1.0
+   ],
+   [
+    "PageResponse_PlanResponse_",
+    "Order",
+    0.72
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/memberships/plans",
+  "name": "create_plan",
+  "tag": "memberships",
+  "concept": "Order",
+  "group": "Order",
+  "detail": [
+   [
+    "create_plan",
+    "Order",
+    0.72
+   ],
+   [
+    "memberships",
+    "Periodical",
+    0.73
+   ],
+   [
+    "plans",
+    "Order",
+    0.72
+   ],
+   [
+    "CreatePlanRequest",
+    "Order",
+    0.72
+   ],
+   [
+    "PlanResponse",
+    "Order",
+    0.72
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/memberships/plans/all",
+  "name": "list_all_plans",
+  "tag": "memberships",
+  "concept": "Order",
+  "group": "Order",
+  "detail": [
+   [
+    "list_all_plans",
+    "Order",
+    0.72
+   ],
+   [
+    "memberships",
+    "Periodical",
+    0.73
+   ],
+   [
+    "plans",
+    "Order",
+    0.72
+   ],
+   [
+    "limit",
+    "Quantity",
+    1.0
+   ],
+   [
+    "PageResponse_PlanResponse_",
+    "Order",
+    0.72
+   ]
+  ]
+ },
+ {
+  "op": "PATCH /api/v1/memberships/plans/{plan_id}",
+  "name": "update_plan",
+  "tag": "memberships",
+  "concept": "Order",
+  "group": "Order",
+  "detail": [
+   [
+    "update_plan",
+    "Order",
+    0.72
+   ],
+   [
+    "memberships",
+    "Periodical",
+    0.73
+   ],
+   [
+    "plans",
+    "Order",
+    0.72
+   ],
+   [
+    "plan_id",
+    "Order",
+    0.72
+   ],
+   [
+    "UpdatePlanRequest",
+    "Order",
+    0.72
+   ],
+   [
+    "PlanResponse",
+    "Order",
+    0.72
+   ]
+  ]
+ },
+ {
+  "op": "DELETE /api/v1/memberships/plans/{plan_id}",
+  "name": "deactivate_plan",
+  "tag": "memberships",
+  "concept": "Order",
+  "group": "Order",
+  "detail": [
+   [
+    "deactivate_plan",
+    "DeliveryMethod",
+    0.59
+   ],
+   [
+    "memberships",
+    "Periodical",
+    0.73
+   ],
+   [
+    "plans",
+    "Order",
+    0.72
+   ],
+   [
+    "plan_id",
+    "Order",
+    0.72
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/memberships/purchase",
+  "name": "purchase_membership",
+  "tag": "memberships",
+  "concept": "Ticket",
+  "group": "Ticket",
+  "detail": [
+   [
+    "purchase_membership",
+    "DepartmentStore",
+    0.72
+   ],
+   [
+    "memberships",
+    "Periodical",
+    0.73
+   ],
+   [
+    "purchase",
+    "Ticket",
+    1.0
+   ],
+   [
+    "PurchaseRequest",
+    "Ticket",
+    1.0
+   ],
+   [
+    "PurchaseResponse",
+    "Ticket",
+    1.0
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/memberships/me",
+  "name": "list_my_memberships",
+  "tag": "memberships",
+  "concept": "Periodical",
+  "group": "CreativeWorkSeries",
+  "detail": [
+   [
+    "list_my_memberships",
+    "Periodical",
+    0.73
+   ],
+   [
+    "memberships",
+    "Periodical",
+    0.73
+   ],
+   [
+    "direction",
+    "WebPageElement",
+    0.5
+   ],
+   [
+    "limit",
+    "Quantity",
+    1.0
+   ],
+   [
+    "CursorResponse_MembershipResponse_",
+    "Periodical",
+    0.73
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/memberships/me/cancel",
+  "name": "cancel_my_membership",
+  "tag": "memberships",
+  "concept": "Periodical",
+  "group": "CreativeWorkSeries",
+  "detail": [
+   [
+    "cancel_my_membership",
+    "ReservationPackage",
+    0.74
+   ],
+   [
+    "memberships",
+    "Periodical",
+    0.73
+   ],
+   [
+    "cancel",
+    "Reservation",
+    1.0
+   ],
+   [
+    "MembershipResponse",
+    "Periodical",
+    0.73
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/memberships/me/renew",
+  "name": "renew_my_membership",
+  "tag": "memberships",
+  "concept": "Ticket",
+  "group": "Ticket",
+  "detail": [
+   [
+    "renew_my_membership",
+    "ProgramMembership",
+    0.59
+   ],
+   [
+    "memberships",
+    "Periodical",
+    0.73
+   ],
+   [
+    "renew",
+    "Demand",
+    0.41
+   ],
+   [
+    "PurchaseResponse",
+    "Ticket",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/notifications/stream",
+  "name": "stream_notifications",
+  "tag": "notifications",
+  "concept": "EmailMessage",
+  "group": "Message",
+  "detail": [
+   [
+    "stream_notifications",
+    "EmailMessage",
+    0.64
+   ],
+   [
+    "notifications",
+    "EmailMessage",
+    0.5
+   ],
+   [
+    "stream",
+    "DataFeed",
+    0.5
+   ]
+  ]
+ },
+ {
+  "op": "PATCH /api/v1/notifications/{notification_id}/read",
+  "name": "mark_notification_read",
+  "tag": "notifications",
+  "concept": "Reservation",
+  "group": "Reservation",
+  "detail": [
+   [
+    "mark_notification_read",
+    "BankAccount",
+    0.63
+   ],
+   [
+    "notifications",
+    "EmailMessage",
+    0.5
+   ],
+   [
+    "notification_id",
+    "Reservation",
+    0.71
+   ],
+   [
+    "NotificationResponse",
+    "Reservation",
+    0.71
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/payments/stripe/webhook",
+  "name": "stripe_webhook",
+  "tag": "payments",
+  "concept": "Reservation",
+  "group": "Reservation",
+  "detail": [
+   [
+    "stripe_webhook",
+    "AutoWash",
+    0.29
+   ],
+   [
+    "payments",
+    "Reservation",
+    0.65
+   ],
+   [
+    "stripe",
+    "Dentist",
+    0.51
+   ],
+   [
+    "webhook",
+    "BreadcrumbList",
+    0.25
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/sessions",
+  "name": "create_session",
+  "tag": "sessions",
+  "concept": "TouristAttraction",
+  "group": "TouristAttraction",
+  "detail": [
+   [
+    "create_session",
+    "TouristAttraction",
+    0.5
+   ],
+   [
+    "sessions",
+    "Periodical",
+    0.32
+   ],
+   [
+    "CreateSessionRequest",
+    "TouristAttraction",
+    0.5
+   ],
+   [
+    "SessionResponse",
+    "TouristAttraction",
+    0.5
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/sessions",
+  "name": "list_upcoming_sessions",
+  "tag": "sessions",
+  "concept": "Quantity",
+  "group": "Quantity",
+  "detail": [
+   [
+    "list_upcoming_sessions",
+    "Periodical",
+    0.32
+   ],
+   [
+    "sessions",
+    "Periodical",
+    0.32
+   ],
+   [
+    "direction",
+    "WebPageElement",
+    0.5
+   ],
+   [
+    "limit",
+    "Quantity",
+    1.0
+   ],
+   [
+    "CursorResponse_SessionResponse_",
+    "TouristAttraction",
+    0.5
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/sessions/equipment-slots",
+  "name": "generate_equipment_slots",
+  "tag": "sessions",
+  "concept": "UserPlusOnes",
+  "group": "UserInteraction",
+  "detail": [
+   [
+    "generate_equipment_slots",
+    "UserPlusOnes",
+    0.59
+   ],
+   [
+    "sessions",
+    "Periodical",
+    0.32
+   ],
+   [
+    "equipment-slots",
+    "ComputerStore",
+    0.67
+   ],
+   [
+    "GenerateEquipmentSlotsRequest",
+    "UserPlusOnes",
+    0.59
+   ],
+   [
+    "SessionResponse",
+    "TouristAttraction",
+    0.5
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/bookings",
+  "name": "create_booking",
+  "tag": "bookings",
+  "concept": "Reservation",
+  "group": "Reservation",
+  "detail": [
+   [
+    "create_booking",
+    "Reservation",
+    0.71
+   ],
+   [
+    "bookings",
+    "EntertainmentBusiness",
+    0.5
+   ],
+   [
+    "CreateBookingRequest",
+    "Reservation",
+    0.71
+   ],
+   [
+    "BookingResponse",
+    "Reservation",
+    0.71
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/bookings/waitlist/me",
+  "name": "list_my_waitlist_entries",
+  "tag": "bookings",
+  "concept": "Quantity",
+  "group": "Quantity",
+  "detail": [
+   [
+    "list_my_waitlist_entries",
+    "EntryPoint",
+    0.38
+   ],
+   [
+    "bookings",
+    "EntertainmentBusiness",
+    0.5
+   ],
+   [
+    "waitlist",
+    "CheckoutPage",
+    0.3
+   ],
+   [
+    "direction",
+    "WebPageElement",
+    0.5
+   ],
+   [
+    "limit",
+    "Quantity",
+    1.0
+   ],
+   [
+    "CursorResponse_SessionWaitlistResponse_",
+    "TouristAttraction",
+    0.52
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/bookings/waitlist/{entry_id}/accept",
+  "name": "accept_waitlist_offer",
+  "tag": "bookings",
+  "concept": "ContactPage",
+  "group": "WebPage",
+  "detail": [
+   [
+    "accept_waitlist_offer",
+    "ContactPointOption",
+    0.5
+   ],
+   [
+    "bookings",
+    "EntertainmentBusiness",
+    0.5
+   ],
+   [
+    "waitlist",
+    "CheckoutPage",
+    0.3
+   ],
+   [
+    "accept",
+    "ContactPage",
+    1.0
+   ],
+   [
+    "entry_id",
+    "EntryPoint",
+    0.5
+   ],
+   [
+    "BookingResponse",
+    "Reservation",
+    0.71
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/bookings/me",
+  "name": "list_my_bookings",
+  "tag": "bookings",
+  "concept": "EntertainmentBusiness",
+  "group": "LocalBusiness",
+  "detail": [
+   [
+    "list_my_bookings",
+    "EntertainmentBusiness",
+    0.5
+   ],
+   [
+    "bookings",
+    "EntertainmentBusiness",
+    0.5
+   ],
+   [
+    "direction",
+    "WebPageElement",
+    0.5
+   ],
+   [
+    "limit",
+    "Quantity",
+    1.0
+   ],
+   [
+    "CursorResponse_BookingResponse_",
+    "Reservation",
+    0.71
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/bookings/{booking_id}/check-in",
+  "name": "check_in_to_booking",
+  "tag": "bookings",
+  "concept": "Reservation",
+  "group": "Reservation",
+  "detail": [
+   [
+    "check_in_to_booking",
+    "DepositAccount",
+    0.84
+   ],
+   [
+    "bookings",
+    "EntertainmentBusiness",
+    0.5
+   ],
+   [
+    "check-in",
+    "Locksmith",
+    0.67
+   ],
+   [
+    "booking_id",
+    "Reservation",
+    0.71
+   ],
+   [
+    "BookingResponse",
+    "Reservation",
+    0.71
+   ]
+  ]
+ },
+ {
+  "op": "DELETE /api/v1/bookings/{booking_id}",
+  "name": "cancel_booking",
+  "tag": "bookings",
+  "concept": "Reservation",
+  "group": "Reservation",
+  "detail": [
+   [
+    "cancel_booking",
+    "TaxiReservation",
+    0.77
+   ],
+   [
+    "bookings",
+    "EntertainmentBusiness",
+    0.5
+   ],
+   [
+    "booking_id",
+    "Reservation",
+    0.71
+   ],
+   [
+    "BookingResponse",
+    "Reservation",
+    0.71
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/access/check-in",
+  "name": "check_in",
+  "tag": "access",
+  "concept": "Locksmith",
+  "group": "LocalBusiness",
+  "detail": [
+   [
+    "check_in",
+    "Locksmith",
+    0.67
+   ],
+   [
+    "access",
+    "Duration",
+    0.42
+   ],
+   [
+    "check-in",
+    "Locksmith",
+    0.67
+   ],
+   [
+    "CheckInRequest",
+    "Locksmith",
+    0.67
+   ],
+   [
+    "AccessLogResponse",
+    "CableOrSatelliteService",
+    0.41
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/access/manual-check-in",
+  "name": "manual_check_in",
+  "tag": "access",
+  "concept": "UserBlocks",
+  "group": "UserInteraction",
+  "detail": [
+   [
+    "manual_check_in",
+    "UserBlocks",
+    0.68
+   ],
+   [
+    "access",
+    "Duration",
+    0.42
+   ],
+   [
+    "manual-check-in",
+    "UserBlocks",
+    0.68
+   ],
+   [
+    "ManualCheckInRequest",
+    "UserBlocks",
+    0.68
+   ],
+   [
+    "AccessLogResponse",
+    "CableOrSatelliteService",
+    0.41
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/access/check-out",
+  "name": "check_out",
+  "tag": "access",
+  "concept": "Locksmith",
+  "group": "LocalBusiness",
+  "detail": [
+   [
+    "check_out",
+    "Locksmith",
+    0.67
+   ],
+   [
+    "access",
+    "Duration",
+    0.42
+   ],
+   [
+    "check-out",
+    "Locksmith",
+    0.67
+   ],
+   [
+    "CheckInRequest",
+    "Locksmith",
+    0.67
+   ],
+   [
+    "AccessLogResponse",
+    "CableOrSatelliteService",
+    0.41
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/access/occupancy",
+  "name": "current_occupancy",
+  "tag": "access",
+  "concept": "Accommodation",
+  "group": "Accommodation",
+  "detail": [
+   [
+    "current_occupancy",
+    "Accommodation",
+    1.0
+   ],
+   [
+    "access",
+    "Duration",
+    0.42
+   ],
+   [
+    "occupancy",
+    "Accommodation",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/access/device-check-in",
+  "name": "device_check_in",
+  "tag": "access",
+  "concept": "CreditCard",
+  "group": "Enumeration",
+  "detail": [
+   [
+    "device_check_in",
+    "CreditCard",
+    0.62
+   ],
+   [
+    "access",
+    "Duration",
+    0.42
+   ],
+   [
+    "device-check-in",
+    "CreditCard",
+    0.62
+   ],
+   [
+    "x-device-key",
+    "BusinessFunction",
+    0.71
+   ],
+   [
+    "DeviceCheckInRequest",
+    "CreditCard",
+    0.62
+   ],
+   [
+    "AccessLogResponse",
+    "CableOrSatelliteService",
+    0.41
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/access/waitlist/{zone}",
+  "name": "my_waitlist_position",
+  "tag": "access",
+  "concept": "AdministrativeArea",
+  "group": "AdministrativeArea",
+  "detail": [
+   [
+    "my_waitlist_position",
+    "AdministrativeArea",
+    0.59
+   ],
+   [
+    "access",
+    "Duration",
+    0.42
+   ],
+   [
+    "waitlist",
+    "CheckoutPage",
+    0.3
+   ],
+   [
+    "zone",
+    "Distance",
+    0.38
+   ],
+   [
+    "WaitlistPositionResponse",
+    "AdministrativeArea",
+    0.59
+   ]
+  ]
+ },
+ {
+  "op": "DELETE /api/v1/access/waitlist/{zone}",
+  "name": "leave_waitlist",
+  "tag": "access",
+  "concept": "Duration",
+  "group": "Quantity",
+  "detail": [
+   [
+    "leave_waitlist",
+    "CampingPitch",
+    0.38
+   ],
+   [
+    "access",
+    "Duration",
+    0.42
+   ],
+   [
+    "waitlist",
+    "CheckoutPage",
+    0.3
+   ],
+   [
+    "zone",
+    "Distance",
+    0.38
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/equipment",
+  "name": "list_units",
+  "tag": "equipment",
+  "concept": "Suite",
+  "group": "Accommodation",
+  "detail": [
+   [
+    "list_units",
+    "Suite",
+    0.65
+   ],
+   [
+    "equipment",
+    "Suite",
+    0.65
+   ],
+   [
+    "equipment_type",
+    "GameServer",
+    0.66
+   ],
+   [
+    "limit",
+    "Quantity",
+    1.0
+   ],
+   [
+    "PageResponse_EquipmentUnitResponse_",
+    "SoftwareApplication",
+    0.75
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/equipment",
+  "name": "register_unit",
+  "tag": "equipment",
+  "concept": "SoftwareApplication",
+  "group": "SoftwareApplication",
+  "detail": [
+   [
+    "register_unit",
+    "SoftwareApplication",
+    0.74
+   ],
+   [
+    "equipment",
+    "Suite",
+    0.65
+   ],
+   [
+    "RegisterUnitRequest",
+    "SoftwareApplication",
+    0.74
+   ],
+   [
+    "EquipmentUnitResponse",
+    "SoftwareApplication",
+    0.75
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/equipment/{unit_id}/faults",
+  "name": "report_fault",
+  "tag": "equipment",
+  "concept": "ClaimReview",
+  "group": "Review",
+  "detail": [
+   [
+    "report_fault",
+    "ClaimReview",
+    0.7
+   ],
+   [
+    "equipment",
+    "Suite",
+    0.65
+   ],
+   [
+    "faults",
+    "Game",
+    0.56
+   ],
+   [
+    "unit_id",
+    "Suite",
+    0.65
+   ],
+   [
+    "ReportFaultRequest",
+    "ClaimReview",
+    0.7
+   ],
+   [
+    "FaultResponse",
+    "Game",
+    0.66
+   ],
+   [
+    "HTTPValidationError",
+    "CreativeWork",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/equipment/faults",
+  "name": "list_faults",
+  "tag": "equipment",
+  "concept": "Game",
+  "group": "Game",
+  "detail": [
+   [
+    "list_faults",
+    "Game",
+    0.56
+   ],
+   [
+    "equipment",
+    "Suite",
+    0.65
+   ],
+   [
+    "faults",
+    "Game",
+    0.56
+   ],
+   [
+    "status",
+    "Person",
+    0.52
+   ],
+   [
+    "limit",
+    "Quantity",
+    1.0
+   ],
+   [
+    "PageResponse_FaultResponse_",
+    "Game",
+    0.66
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/equipment/faults/{fault_id}/confirm",
+  "name": "confirm_fault",
+  "tag": "equipment",
+  "concept": "ContactPoint",
+  "group": "StructuredValue",
+  "detail": [
+   [
+    "confirm_fault",
+    "ContactPoint",
+    0.7
+   ],
+   [
+    "equipment",
+    "Suite",
+    0.65
+   ],
+   [
+    "faults",
+    "Game",
+    0.56
+   ],
+   [
+    "confirm",
+    "ContactPage",
+    1.0
+   ],
+   [
+    "fault_id",
+    "Game",
+    0.66
+   ],
+   [
+    "ConfirmFaultResponse",
+    "ContactPoint",
+    0.7
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/equipment/faults/{fault_id}/dismiss",
+  "name": "dismiss_fault",
+  "tag": "equipment",
+  "concept": "Game",
+  "group": "Game",
+  "detail": [
+   [
+    "dismiss_fault",
+    "GenderType",
+    0.53
+   ],
+   [
+    "equipment",
+    "Suite",
+    0.65
+   ],
+   [
+    "faults",
+    "Game",
+    0.56
+   ],
+   [
+    "dismiss",
+    "Church",
+    0.44
+   ],
+   [
+    "fault_id",
+    "Game",
+    0.66
+   ],
+   [
+    "FaultResponse",
+    "Game",
+    0.66
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/equipment/faults/{fault_id}/resolve",
+  "name": "resolve_fault",
+  "tag": "equipment",
+  "concept": "Game",
+  "group": "Game",
+  "detail": [
+   [
+    "resolve_fault",
+    "LegalService",
+    0.57
+   ],
+   [
+    "equipment",
+    "Suite",
+    0.65
+   ],
+   [
+    "faults",
+    "Game",
+    0.56
+   ],
+   [
+    "resolve",
+    "LegalService",
+    0.5
+   ],
+   [
+    "fault_id",
+    "Game",
+    0.66
+   ],
+   [
+    "FaultResponse",
+    "Game",
+    0.66
+   ]
+  ]
+ }
+]

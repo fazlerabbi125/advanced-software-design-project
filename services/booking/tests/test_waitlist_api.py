@@ -1,0 +1,96 @@
+import unittest
+from datetime import timedelta
+from unittest.mock import ANY, AsyncMock
+from uuid import uuid4
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.core.exceptions import AppError
+from app.models import Booking, BookingStatus, WaitlistEntry, WaitlistStatus
+from app.modules.bookings.dependencies import get_booking_service, get_event_publisher
+from app.modules.bookings.eligibility import EligibilityFailure
+from app.shared.pagination import CursorMeta, CursorResult
+from shared.auth import Caller, UserRole, get_current_caller
+from tests.test_booking_eligibility import NOW
+from tests.test_booking_jobs import timetable_session
+
+
+class WaitlistApiTests(unittest.TestCase):
+    def setUp(self):
+        # tests/__init__.py sets test-only settings; overridden dependencies never connect.
+        from app.modules.bookings.endpoints.v1 import router
+
+        self.service = AsyncMock()
+        app = FastAPI()
+        app.include_router(router)
+        self.current_user_id = uuid4()
+        app.dependency_overrides[get_current_caller] = lambda: Caller(
+            self.current_user_id, UserRole.MEMBER
+        )
+        app.dependency_overrides[get_booking_service] = lambda: self.service
+        app.dependency_overrides[get_event_publisher] = lambda: AsyncMock()
+        self.client = TestClient(app)
+
+    def test_accepting_an_offer_returns_the_booking(self):
+        session = timetable_session()
+        self.service.accept_offer.return_value = Booking(
+            id=3,
+            timetable_session_id=1,
+            resource_name=session.resource_name,
+            resource_type=session.resource_type,
+            starts_at=session.starts_at,
+            ends_at=session.ends_at,
+            status=BookingStatus.CONFIRMED,
+        )
+
+        response = self.client.post("/bookings/waitlist/5/accept")
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["status"], "confirmed")
+        self.service.accept_offer.assert_awaited_once_with(ANY, self.current_user_id, 5)
+
+    def test_accept_errors(self):
+        failure = AppError(
+            "booking eligibility failed", 422, [EligibilityFailure("weekly_limit", "limit reached")]
+        )
+        cases = (
+            (AppError("missing", 404), 404),
+            (AppError("no open offer", 409), 409),
+            (failure, 422),
+        )
+        for error, expected in cases:
+            with self.subTest(error=type(error).__name__):
+                self.service.accept_offer.side_effect = error
+                response = self.client.post("/bookings/waitlist/5/accept")
+                self.assertEqual(response.status_code, expected)
+        self.assertEqual(response.json()["detail"][0]["code"], "weekly_limit")
+
+    def test_my_waitlist_shows_when_an_open_offer_expires(self):
+        session = timetable_session()
+        offered = WaitlistEntry(
+            id=2, session_id=1, status=WaitlistStatus.OFFERED, offered_at=NOW, session=session
+        )
+        waiting = WaitlistEntry(id=1, session_id=1, status=WaitlistStatus.WAITING, session=session)
+        self.service.list_waitlist_for_user.return_value = CursorResult(
+            [offered, waiting],
+            CursorMeta(
+                limit=20,
+                next_cursor=None,
+                previous_cursor=None,
+                has_next=False,
+                has_previous=False,
+            ),
+        )
+
+        body = self.client.get("/bookings/waitlist/me").json()
+
+        expires = (NOW + timedelta(minutes=30)).isoformat().replace("+00:00", "Z")
+        self.assertEqual(
+            [(item["status"], item["offer_expires_at"]) for item in body["items"]],
+            [("offered", expires), ("waiting", None)],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

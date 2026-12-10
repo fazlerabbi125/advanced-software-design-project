@@ -1,0 +1,143 @@
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.core.exceptions import AppError, http_error
+from app.models.access import AccessEvent, AccessZone
+from app.modules.access.dependencies import (
+    AccessServiceDep,
+    AuthenticatedScannerDep,
+    ScannerCheckInServiceDep,
+)
+from app.modules.access.schemas import (
+    AccessLogResponse,
+    CheckInRequest,
+    DeviceCheckInRequest,
+    ManualCheckInRequest,
+    WaitlistPositionResponse,
+)
+from shared.auth import Caller, CurrentUser, UserRole, require_roles
+
+router = APIRouter(prefix="/access", tags=["access"])
+
+
+@router.post(
+    "/check-in",
+    response_model=AccessLogResponse,
+    status_code=status.HTTP_201_CREATED,
+    description="Check a member into a gym zone.",
+)
+async def check_in(
+    payload: CheckInRequest,
+    service: AccessServiceDep,
+    current_user: CurrentUser,
+) -> Any:
+    member_id = payload.member_id or current_user.id
+    if member_id != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions"
+        )
+    try:
+        result = await service.check_in(member_id, payload.zone)
+    except AppError as error:
+        raise http_error(error) from error
+    return result.access_log
+
+
+@router.post(
+    "/manual-check-in",
+    response_model=AccessLogResponse,
+    status_code=status.HTTP_201_CREATED,
+    description="Record a staff-authorized manual check-in.",
+)
+async def manual_check_in(
+    payload: ManualCheckInRequest,
+    service: AccessServiceDep,
+    staff: Annotated[Caller, Depends(require_roles(UserRole.STAFF, UserRole.MANAGER))],
+) -> Any:
+    try:
+        result = await service.check_in(
+            payload.member_id,
+            payload.zone,
+            source="manual",
+            event=AccessEvent.MANUAL_CHECK_IN,
+            staff_id=staff.id,
+            reason=payload.reason,
+        )
+    except AppError as error:
+        raise http_error(error) from error
+    return result.access_log
+
+
+@router.post(
+    "/check-out",
+    response_model=AccessLogResponse,
+    status_code=status.HTTP_201_CREATED,
+    description="Check a member out of a gym zone.",
+)
+async def check_out(
+    payload: CheckInRequest,
+    service: AccessServiceDep,
+    current_user: CurrentUser,
+) -> Any:
+    member_id = payload.member_id or current_user.id
+    if member_id != current_user.id and current_user.role not in {UserRole.STAFF, UserRole.MANAGER}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient permissions"
+        )
+    try:
+        return await service.check_out(member_id, payload.zone)
+    except AppError as error:
+        raise http_error(error) from error
+
+
+@router.get("/occupancy", description="Show current zone occupancy for staff.")
+async def current_occupancy(
+    service: AccessServiceDep,
+    _: Annotated[object, Depends(require_roles(UserRole.STAFF, UserRole.MANAGER))],
+) -> dict[str, int]:
+    return await service.current_occupancy()
+
+
+@router.post(
+    "/device-check-in",
+    response_model=AccessLogResponse,
+    status_code=status.HTTP_201_CREATED,
+    description="Record a trusted scanner check-in.",
+)
+async def device_check_in(
+    payload: DeviceCheckInRequest,
+    service: ScannerCheckInServiceDep,
+    scanner: AuthenticatedScannerDep,
+) -> Any:
+    try:
+        result = await service.check_in(payload, scanner)
+    except AppError as error:
+        # The refused scan was already saved by the service.
+        raise http_error(error) from error
+    return result.access_log
+
+
+@router.get(
+    "/waitlist/{zone}",
+    response_model=WaitlistPositionResponse,
+    description="Get your zone waitlist position.",
+)
+async def my_waitlist_position(
+    zone: AccessZone,
+    service: AccessServiceDep,
+    current_user: CurrentUser,
+) -> Any:
+    position = await service.waitlist_position(current_user.id, zone)
+    return {"zone": zone, "position": position}
+
+
+@router.delete(
+    "/waitlist/{zone}", status_code=status.HTTP_204_NO_CONTENT, description="Leave a zone waitlist."
+)
+async def leave_waitlist(
+    zone: AccessZone,
+    service: AccessServiceDep,
+    current_user: CurrentUser,
+) -> None:
+    await service.leave_waitlist(current_user.id, zone)

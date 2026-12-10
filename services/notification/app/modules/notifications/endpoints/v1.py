@@ -1,0 +1,43 @@
+from collections.abc import AsyncIterator
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request, status
+from fastapi.sse import EventSourceResponse, ServerSentEvent
+
+from app.modules.notifications.dependencies import NotificationFeedDep
+from app.modules.notifications.schemas import NotificationResponse
+from shared.auth import CurrentUser
+
+router = APIRouter(prefix="/notifications", tags=["notifications"])
+
+
+@router.get(
+    "/stream",
+    response_class=EventSourceResponse,
+    description="Stream unread and live notifications for the signed-in member.",
+)
+async def stream_notifications(
+    request: Request,
+    current_user: CurrentUser,
+    feed: NotificationFeedDep,
+) -> AsyncIterator[ServerSentEvent]:
+    async for event in feed.stream(current_user.id, request.is_disconnected):
+        yield event
+
+
+@router.patch(
+    "/{notification_id}/read",
+    response_model=NotificationResponse,
+    description="Mark one of your notifications as read.",
+)
+async def mark_notification_read(
+    notification_id: int,
+    current_user: CurrentUser,
+    feed: NotificationFeedDep,
+) -> Any:
+    notification = await feed.mark_read(current_user.id, notification_id)
+    if notification is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="notification was not found"
+        )
+    return notification

@@ -1,0 +1,112 @@
+[
+ {
+  "vocab": "Schema.org",
+  "level": 1,
+  "threshold": 0.0,
+  "services": 5,
+  "unmapped": 0,
+  "precision": 0.18,
+  "recall": 0.42,
+  "f1": 0.25,
+  "majority": 0.44
+ },
+ {
+  "vocab": "Schema.org",
+  "level": 1,
+  "threshold": 0.3,
+  "services": 5,
+  "unmapped": 0,
+  "precision": 0.18,
+  "recall": 0.42,
+  "f1": 0.25,
+  "majority": 0.44
+ },
+ {
+  "vocab": "Schema.org",
+  "level": 2,
+  "threshold": 0.0,
+  "services": 19,
+  "unmapped": 0,
+  "precision": 0.49,
+  "recall": 0.19,
+  "f1": 0.27,
+  "majority": 0.77
+ },
+ {
+  "vocab": "Schema.org",
+  "level": 2,
+  "threshold": 0.3,
+  "services": 19,
+  "unmapped": 0,
+  "precision": 0.47,
+  "recall": 0.19,
+  "f1": 0.27,
+  "majority": 0.77
+ },
+ {
+  "vocab": "Schema.org",
+  "level": 3,
+  "threshold": 0.0,
+  "services": 23,
+  "unmapped": 0,
+  "precision": 0.58,
+  "recall": 0.19,
+  "f1": 0.29,
+  "majority": 0.87
+ },
+ {
+  "vocab": "Schema.org",
+  "level": 3,
+  "threshold": 0.3,
+  "services": 24,
+  "unmapped": 0,
+  "precision": 0.59,
+  "recall": 0.19,
+  "f1": 0.29,
+  "majority": 0.9
+ },
+ {
+  "vocab": "Gym vocabulary",
+  "level": 1,
+  "threshold": 0.0,
+  "services": 6,
+  "unmapped": 0,
+  "precision": 0.59,
+  "recall": 0.82,
+  "f1": 0.68,
+  "majority": 0.77
+ },
+ {
+  "vocab": "Gym vocabulary",
+  "level": 1,
+  "threshold": 0.3,
+  "services": 6,
+  "unmapped": 0,
+  "precision": 0.59,
+  "recall": 0.82,
+  "f1": 0.68,
+  "majority": 0.77
+ },
+ {
+  "vocab": "Gym vocabulary",
+  "level": 2,
+  "threshold": 0.0,
+  "services": 10,
+  "unmapped": 0,
+  "precision": 0.77,
+  "recall": 0.81,
+  "f1": 0.79,
+  "majority": 0.87
+ },
+ {
+  "vocab": "Gym vocabulary",
+  "level": 2,
+  "threshold": 0.3,
+  "services": 10,
+  "unmapped": 0,
+  "precision": 0.77,
+  "recall": 0.81,
+  "f1": 0.79,
+  "majority": 0.87
+ }
+]

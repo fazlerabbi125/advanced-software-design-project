@@ -1,0 +1,1383 @@
+[
+ {
+  "op": "POST /api/v1/auth/register",
+  "name": "register",
+  "tag": "auth",
+  "concept": "Account",
+  "group": "Account",
+  "detail": [
+   [
+    "register",
+    "Account",
+    1.0
+   ],
+   [
+    "auth",
+    "Device",
+    0.14
+   ],
+   [
+    "register",
+    "Account",
+    1.0
+   ],
+   [
+    "RegisterRequest",
+    "Account",
+    1.0
+   ],
+   [
+    "UserResponse",
+    "Machine",
+    1.0
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/auth/login",
+  "name": "login",
+  "tag": "auth",
+  "concept": "Photo",
+  "group": "Member",
+  "detail": [
+   [
+    "login",
+    "Photo",
+    0.44
+   ],
+   [
+    "auth",
+    "Device",
+    0.14
+   ],
+   [
+    "login",
+    "Photo",
+    0.44
+   ],
+   [
+    "LoginRequest",
+    "Photo",
+    0.44
+   ],
+   [
+    "TokenResponse",
+    "Token",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/auth/refresh",
+  "name": "refresh",
+  "tag": "auth",
+  "concept": "Access",
+  "group": "Access",
+  "detail": [
+   [
+    "refresh",
+    "Access",
+    0.42
+   ],
+   [
+    "auth",
+    "Device",
+    0.14
+   ],
+   [
+    "refresh",
+    "Access",
+    0.42
+   ],
+   [
+    "RefreshRequest",
+    "Access",
+    0.42
+   ],
+   [
+    "TokenResponse",
+    "Token",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/members/me/biometric-image",
+  "name": "upload_biometric_image",
+  "tag": "members",
+  "concept": "Biometric",
+  "group": "Member",
+  "detail": [
+   [
+    "upload_biometric_image",
+    "Biometric",
+    0.33
+   ],
+   [
+    "members",
+    "Event",
+    0.4
+   ],
+   [
+    "biometric-image",
+    "Biometric",
+    0.5
+   ],
+   [
+    "Body_upload_biometric_image_api_v1_members_me_biometric_image_post",
+    "Biometric",
+    0.17
+   ],
+   [
+    "BiometricImageResponse",
+    "Biometric",
+    0.5
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/memberships/plans",
+  "name": "list_plans",
+  "tag": "memberships",
+  "concept": "Plan",
+  "group": "Membership",
+  "detail": [
+   [
+    "list_plans",
+    "Plan",
+    1.0
+   ],
+   [
+    "memberships",
+    "Membership",
+    1.0
+   ],
+   [
+    "plans",
+    "Plan",
+    1.0
+   ],
+   [
+    "limit",
+    "Plan",
+    0.59
+   ],
+   [
+    "PageResponse_PlanResponse_",
+    "Plan",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/memberships/plans",
+  "name": "create_plan",
+  "tag": "memberships",
+  "concept": "Plan",
+  "group": "Membership",
+  "detail": [
+   [
+    "create_plan",
+    "Plan",
+    1.0
+   ],
+   [
+    "memberships",
+    "Membership",
+    1.0
+   ],
+   [
+    "plans",
+    "Plan",
+    1.0
+   ],
+   [
+    "CreatePlanRequest",
+    "Plan",
+    1.0
+   ],
+   [
+    "PlanResponse",
+    "Plan",
+    1.0
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/memberships/plans/all",
+  "name": "list_all_plans",
+  "tag": "memberships",
+  "concept": "Plan",
+  "group": "Membership",
+  "detail": [
+   [
+    "list_all_plans",
+    "Plan",
+    1.0
+   ],
+   [
+    "memberships",
+    "Membership",
+    1.0
+   ],
+   [
+    "plans",
+    "Plan",
+    1.0
+   ],
+   [
+    "limit",
+    "Plan",
+    0.59
+   ],
+   [
+    "PageResponse_PlanResponse_",
+    "Plan",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "PATCH /api/v1/memberships/plans/{plan_id}",
+  "name": "update_plan",
+  "tag": "memberships",
+  "concept": "Plan",
+  "group": "Membership",
+  "detail": [
+   [
+    "update_plan",
+    "Plan",
+    1.0
+   ],
+   [
+    "memberships",
+    "Membership",
+    1.0
+   ],
+   [
+    "plans",
+    "Plan",
+    1.0
+   ],
+   [
+    "plan_id",
+    "Plan",
+    1.0
+   ],
+   [
+    "UpdatePlanRequest",
+    "Plan",
+    1.0
+   ],
+   [
+    "PlanResponse",
+    "Plan",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "DELETE /api/v1/memberships/plans/{plan_id}",
+  "name": "deactivate_plan",
+  "tag": "memberships",
+  "concept": "Plan",
+  "group": "Membership",
+  "detail": [
+   [
+    "deactivate_plan",
+    "Plan",
+    0.5
+   ],
+   [
+    "memberships",
+    "Membership",
+    1.0
+   ],
+   [
+    "plans",
+    "Plan",
+    1.0
+   ],
+   [
+    "plan_id",
+    "Plan",
+    1.0
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/memberships/purchase",
+  "name": "purchase_membership",
+  "tag": "memberships",
+  "concept": "Plan",
+  "group": "Membership",
+  "detail": [
+   [
+    "purchase_membership",
+    "Subscription",
+    0.5
+   ],
+   [
+    "memberships",
+    "Membership",
+    1.0
+   ],
+   [
+    "purchase",
+    "Plan",
+    0.53
+   ],
+   [
+    "PurchaseRequest",
+    "Plan",
+    0.53
+   ],
+   [
+    "PurchaseResponse",
+    "Plan",
+    0.53
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/memberships/me",
+  "name": "list_my_memberships",
+  "tag": "memberships",
+  "concept": "Membership",
+  "group": "Membership",
+  "detail": [
+   [
+    "list_my_memberships",
+    "Membership",
+    1.0
+   ],
+   [
+    "memberships",
+    "Membership",
+    1.0
+   ],
+   [
+    "direction",
+    "Device",
+    0.49
+   ],
+   [
+    "limit",
+    "Plan",
+    0.59
+   ],
+   [
+    "CursorResponse_MembershipResponse_",
+    "Subscription",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/memberships/me/cancel",
+  "name": "cancel_my_membership",
+  "tag": "memberships",
+  "concept": "Subscription",
+  "group": "Membership",
+  "detail": [
+   [
+    "cancel_my_membership",
+    "Subscription",
+    0.5
+   ],
+   [
+    "memberships",
+    "Membership",
+    1.0
+   ],
+   [
+    "cancel",
+    "Reservation",
+    1.0
+   ],
+   [
+    "MembershipResponse",
+    "Subscription",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/memberships/me/renew",
+  "name": "renew_my_membership",
+  "tag": "memberships",
+  "concept": "Membership",
+  "group": "Membership",
+  "detail": [
+   [
+    "renew_my_membership",
+    "Subscription",
+    0.5
+   ],
+   [
+    "memberships",
+    "Membership",
+    1.0
+   ],
+   [
+    "renew",
+    "Fault",
+    0.35
+   ],
+   [
+    "PurchaseResponse",
+    "Plan",
+    0.53
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/notifications/stream",
+  "name": "stream_notifications",
+  "tag": "notifications",
+  "concept": "Stream",
+  "group": "Notification",
+  "detail": [
+   [
+    "stream_notifications",
+    "Stream",
+    0.5
+   ],
+   [
+    "notifications",
+    "Machine",
+    0.42
+   ],
+   [
+    "stream",
+    "Stream",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "PATCH /api/v1/notifications/{notification_id}/read",
+  "name": "mark_notification_read",
+  "tag": "notifications",
+  "concept": "Notification",
+  "group": "Notification",
+  "detail": [
+   [
+    "mark_notification_read",
+    "Notification",
+    0.5
+   ],
+   [
+    "notifications",
+    "Machine",
+    0.42
+   ],
+   [
+    "notification_id",
+    "Notification",
+    1.0
+   ],
+   [
+    "NotificationResponse",
+    "Notification",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/payments/stripe/webhook",
+  "name": "stripe_webhook",
+  "tag": "payments",
+  "concept": "Stripe",
+  "group": "Payment",
+  "detail": [
+   [
+    "stripe_webhook",
+    "Stripe",
+    0.5
+   ],
+   [
+    "payments",
+    "Account",
+    0.89
+   ],
+   [
+    "stripe",
+    "Stripe",
+    1.0
+   ],
+   [
+    "webhook",
+    "Webhook",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/sessions",
+  "name": "create_session",
+  "tag": "sessions",
+  "concept": "Session",
+  "group": "Schedule",
+  "detail": [
+   [
+    "create_session",
+    "Session",
+    1.0
+   ],
+   [
+    "sessions",
+    "Membership",
+    0.3
+   ],
+   [
+    "CreateSessionRequest",
+    "Session",
+    1.0
+   ],
+   [
+    "SessionResponse",
+    "Session",
+    1.0
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/sessions",
+  "name": "list_upcoming_sessions",
+  "tag": "sessions",
+  "concept": "Session",
+  "group": "Schedule",
+  "detail": [
+   [
+    "list_upcoming_sessions",
+    "Membership",
+    0.3
+   ],
+   [
+    "sessions",
+    "Membership",
+    0.3
+   ],
+   [
+    "direction",
+    "Device",
+    0.49
+   ],
+   [
+    "limit",
+    "Plan",
+    0.59
+   ],
+   [
+    "CursorResponse_SessionResponse_",
+    "Session",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/sessions/equipment-slots",
+  "name": "generate_equipment_slots",
+  "tag": "sessions",
+  "concept": "Unit",
+  "group": "Equipment",
+  "detail": [
+   [
+    "generate_equipment_slots",
+    "Unit",
+    0.33
+   ],
+   [
+    "sessions",
+    "Membership",
+    0.3
+   ],
+   [
+    "equipment-slots",
+    "Unit",
+    0.5
+   ],
+   [
+    "GenerateEquipmentSlotsRequest",
+    "Unit",
+    0.33
+   ],
+   [
+    "SessionResponse",
+    "Session",
+    1.0
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/bookings",
+  "name": "create_booking",
+  "tag": "bookings",
+  "concept": "Booking",
+  "group": "Reservation",
+  "detail": [
+   [
+    "create_booking",
+    "Booking",
+    1.0
+   ],
+   [
+    "bookings",
+    "Token",
+    0.44
+   ],
+   [
+    "CreateBookingRequest",
+    "Booking",
+    1.0
+   ],
+   [
+    "BookingResponse",
+    "Booking",
+    1.0
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/bookings/waitlist/me",
+  "name": "list_my_waitlist_entries",
+  "tag": "bookings",
+  "concept": "Waitlist",
+  "group": "Reservation",
+  "detail": [
+   [
+    "list_my_waitlist_entries",
+    "Waitlist",
+    0.5
+   ],
+   [
+    "bookings",
+    "Token",
+    0.44
+   ],
+   [
+    "waitlist",
+    "Waitlist",
+    1.0
+   ],
+   [
+    "direction",
+    "Device",
+    0.49
+   ],
+   [
+    "limit",
+    "Plan",
+    0.59
+   ],
+   [
+    "CursorResponse_SessionWaitlistResponse_",
+    "Session",
+    0.5
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/bookings/waitlist/{entry_id}/accept",
+  "name": "accept_waitlist_offer",
+  "tag": "bookings",
+  "concept": "Waitlist",
+  "group": "Reservation",
+  "detail": [
+   [
+    "accept_waitlist_offer",
+    "Waitlist",
+    0.33
+   ],
+   [
+    "bookings",
+    "Token",
+    0.44
+   ],
+   [
+    "waitlist",
+    "Waitlist",
+    1.0
+   ],
+   [
+    "accept",
+    "Alert",
+    1.0
+   ],
+   [
+    "entry_id",
+    "Entry",
+    1.0
+   ],
+   [
+    "BookingResponse",
+    "Booking",
+    1.0
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/bookings/me",
+  "name": "list_my_bookings",
+  "tag": "bookings",
+  "concept": "Booking",
+  "group": "Reservation",
+  "detail": [
+   [
+    "list_my_bookings",
+    "Token",
+    0.44
+   ],
+   [
+    "bookings",
+    "Token",
+    0.44
+   ],
+   [
+    "direction",
+    "Device",
+    0.49
+   ],
+   [
+    "limit",
+    "Plan",
+    0.59
+   ],
+   [
+    "CursorResponse_BookingResponse_",
+    "Booking",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/bookings/{booking_id}/check-in",
+  "name": "check_in_to_booking",
+  "tag": "bookings",
+  "concept": "Booking",
+  "group": "Reservation",
+  "detail": [
+   [
+    "check_in_to_booking",
+    "Booking",
+    0.5
+   ],
+   [
+    "bookings",
+    "Token",
+    0.44
+   ],
+   [
+    "check-in",
+    "Exit",
+    0.67
+   ],
+   [
+    "booking_id",
+    "Booking",
+    1.0
+   ],
+   [
+    "BookingResponse",
+    "Booking",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "DELETE /api/v1/bookings/{booking_id}",
+  "name": "cancel_booking",
+  "tag": "bookings",
+  "concept": "Booking",
+  "group": "Reservation",
+  "detail": [
+   [
+    "cancel_booking",
+    "Reservation",
+    0.5
+   ],
+   [
+    "bookings",
+    "Token",
+    0.44
+   ],
+   [
+    "booking_id",
+    "Booking",
+    1.0
+   ],
+   [
+    "BookingResponse",
+    "Booking",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/access/check-in",
+  "name": "check_in",
+  "tag": "access",
+  "concept": "Exit",
+  "group": "Access",
+  "detail": [
+   [
+    "check_in",
+    "Exit",
+    0.67
+   ],
+   [
+    "access",
+    "Access",
+    1.0
+   ],
+   [
+    "check-in",
+    "Exit",
+    0.67
+   ],
+   [
+    "CheckInRequest",
+    "Exit",
+    0.67
+   ],
+   [
+    "AccessLogResponse",
+    "Access",
+    0.5
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/access/manual-check-in",
+  "name": "manual_check_in",
+  "tag": "access",
+  "concept": "Access",
+  "group": "Access",
+  "detail": [
+   [
+    "manual_check_in",
+    "Machine",
+    0.5
+   ],
+   [
+    "access",
+    "Access",
+    1.0
+   ],
+   [
+    "manual-check-in",
+    "Machine",
+    0.5
+   ],
+   [
+    "ManualCheckInRequest",
+    "Machine",
+    0.5
+   ],
+   [
+    "AccessLogResponse",
+    "Access",
+    0.5
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/access/check-out",
+  "name": "check_out",
+  "tag": "access",
+  "concept": "Exit",
+  "group": "Access",
+  "detail": [
+   [
+    "check_out",
+    "Exit",
+    0.67
+   ],
+   [
+    "access",
+    "Access",
+    1.0
+   ],
+   [
+    "check-out",
+    "Exit",
+    0.67
+   ],
+   [
+    "CheckInRequest",
+    "Exit",
+    0.67
+   ],
+   [
+    "AccessLogResponse",
+    "Access",
+    0.5
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/access/occupancy",
+  "name": "current_occupancy",
+  "tag": "access",
+  "concept": "Occupancy",
+  "group": "Facility",
+  "detail": [
+   [
+    "current_occupancy",
+    "Occupancy",
+    1.0
+   ],
+   [
+    "access",
+    "Access",
+    1.0
+   ],
+   [
+    "occupancy",
+    "Occupancy",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/access/device-check-in",
+  "name": "device_check_in",
+  "tag": "access",
+  "concept": "Device",
+  "group": "Access",
+  "detail": [
+   [
+    "device_check_in",
+    "Device",
+    0.5
+   ],
+   [
+    "access",
+    "Access",
+    1.0
+   ],
+   [
+    "device-check-in",
+    "Device",
+    0.5
+   ],
+   [
+    "x-device-key",
+    "Device",
+    0.5
+   ],
+   [
+    "DeviceCheckInRequest",
+    "Device",
+    0.5
+   ],
+   [
+    "AccessLogResponse",
+    "Access",
+    0.5
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/access/waitlist/{zone}",
+  "name": "my_waitlist_position",
+  "tag": "access",
+  "concept": "Waitlist",
+  "group": "Reservation",
+  "detail": [
+   [
+    "my_waitlist_position",
+    "Waitlist",
+    0.5
+   ],
+   [
+    "access",
+    "Access",
+    1.0
+   ],
+   [
+    "waitlist",
+    "Waitlist",
+    1.0
+   ],
+   [
+    "zone",
+    "Zone",
+    1.0
+   ],
+   [
+    "WaitlistPositionResponse",
+    "Waitlist",
+    0.5
+   ]
+  ]
+ },
+ {
+  "op": "DELETE /api/v1/access/waitlist/{zone}",
+  "name": "leave_waitlist",
+  "tag": "access",
+  "concept": "Waitlist",
+  "group": "Reservation",
+  "detail": [
+   [
+    "leave_waitlist",
+    "Waitlist",
+    0.5
+   ],
+   [
+    "access",
+    "Access",
+    1.0
+   ],
+   [
+    "waitlist",
+    "Waitlist",
+    1.0
+   ],
+   [
+    "zone",
+    "Zone",
+    1.0
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/equipment",
+  "name": "list_units",
+  "tag": "equipment",
+  "concept": "Equipment",
+  "group": "Equipment",
+  "detail": [
+   [
+    "list_units",
+    "Equipment",
+    1.0
+   ],
+   [
+    "equipment",
+    "Unit",
+    1.0
+   ],
+   [
+    "equipment_type",
+    "Unit",
+    0.5
+   ],
+   [
+    "limit",
+    "Plan",
+    0.59
+   ],
+   [
+    "PageResponse_EquipmentUnitResponse_",
+    "Equipment",
+    0.5
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/equipment",
+  "name": "register_unit",
+  "tag": "equipment",
+  "concept": "Equipment",
+  "group": "Equipment",
+  "detail": [
+   [
+    "register_unit",
+    "Equipment",
+    0.5
+   ],
+   [
+    "equipment",
+    "Unit",
+    1.0
+   ],
+   [
+    "RegisterUnitRequest",
+    "Equipment",
+    0.5
+   ],
+   [
+    "EquipmentUnitResponse",
+    "Equipment",
+    0.5
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/equipment/{unit_id}/faults",
+  "name": "report_fault",
+  "tag": "equipment",
+  "concept": "Fault",
+  "group": "Equipment",
+  "detail": [
+   [
+    "report_fault",
+    "Fault",
+    0.5
+   ],
+   [
+    "equipment",
+    "Unit",
+    1.0
+   ],
+   [
+    "faults",
+    "Fault",
+    0.59
+   ],
+   [
+    "unit_id",
+    "Equipment",
+    1.0
+   ],
+   [
+    "ReportFaultRequest",
+    "Fault",
+    0.5
+   ],
+   [
+    "FaultResponse",
+    "Fault",
+    1.0
+   ],
+   [
+    "HTTPValidationError",
+    "Person",
+    0.0
+   ]
+  ]
+ },
+ {
+  "op": "GET /api/v1/equipment/faults",
+  "name": "list_faults",
+  "tag": "equipment",
+  "concept": "Fault",
+  "group": "Equipment",
+  "detail": [
+   [
+    "list_faults",
+    "Fault",
+    0.59
+   ],
+   [
+    "equipment",
+    "Unit",
+    1.0
+   ],
+   [
+    "faults",
+    "Fault",
+    0.59
+   ],
+   [
+    "status",
+    "Person",
+    0.52
+   ],
+   [
+    "limit",
+    "Plan",
+    0.59
+   ],
+   [
+    "PageResponse_FaultResponse_",
+    "Fault",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/equipment/faults/{fault_id}/confirm",
+  "name": "confirm_fault",
+  "tag": "equipment",
+  "concept": "Fault",
+  "group": "Equipment",
+  "detail": [
+   [
+    "confirm_fault",
+    "Fault",
+    0.5
+   ],
+   [
+    "equipment",
+    "Unit",
+    1.0
+   ],
+   [
+    "faults",
+    "Fault",
+    0.59
+   ],
+   [
+    "confirm",
+    "Alert",
+    1.0
+   ],
+   [
+    "fault_id",
+    "Fault",
+    1.0
+   ],
+   [
+    "ConfirmFaultResponse",
+    "Fault",
+    0.5
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/equipment/faults/{fault_id}/dismiss",
+  "name": "dismiss_fault",
+  "tag": "equipment",
+  "concept": "Fault",
+  "group": "Equipment",
+  "detail": [
+   [
+    "dismiss_fault",
+    "Fault",
+    0.5
+   ],
+   [
+    "equipment",
+    "Unit",
+    1.0
+   ],
+   [
+    "faults",
+    "Fault",
+    0.59
+   ],
+   [
+    "dismiss",
+    "Fault",
+    0.69
+   ],
+   [
+    "fault_id",
+    "Fault",
+    1.0
+   ],
+   [
+    "FaultResponse",
+    "Fault",
+    1.0
+   ]
+  ]
+ },
+ {
+  "op": "POST /api/v1/equipment/faults/{fault_id}/resolve",
+  "name": "resolve_fault",
+  "tag": "equipment",
+  "concept": "Fault",
+  "group": "Equipment",
+  "detail": [
+   [
+    "resolve_fault",
+    "Fault",
+    0.5
+   ],
+   [
+    "equipment",
+    "Unit",
+    1.0
+   ],
+   [
+    "faults",
+    "Fault",
+    0.59
+   ],
+   [
+    "resolve",
+    "Event",
+    0.37
+   ],
+   [
+    "fault_id",
+    "Fault",
+    1.0
+   ],
+   [
+    "FaultResponse",
+    "Fault",
+    1.0
+   ]
+  ]
+ }
+]
