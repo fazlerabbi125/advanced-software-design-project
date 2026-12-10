@@ -5,7 +5,6 @@ from shared.settings import ServiceSettings
 
 class Settings(ServiceSettings):
     app_name: str = "BFS Gym booking service"
-    # This service's own database on the shared Postgres server.
     postgres_db: str = "bfs_booking"
 
     # Run the waitlist-offer and no-show jobs in this process. Turn off in all but one

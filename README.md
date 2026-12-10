@@ -6,7 +6,7 @@ The project has two versions of the same API:
 
 | Version | Where | What it is |
 |---|---|---|
-| Part 1: modular monolith | `main` branch (`app/`) | One FastAPI application and one database |
+| Part 1: modular monolith | `monolith` branch (`app/`) | One FastAPI application and one database |
 | Part 2: microservices | `part2/msa` branch (`services/`, `shared/`, `gateway/`) | Six services behind an Nginx gateway, each with its own database |
 
 Both keep the same `/api/v1` paths, so Swagger requests and the Postman collection work against either.
@@ -18,9 +18,11 @@ To run either version, see [Running the app](#running-the-app).
 
 BFS Gym serves three tiers of members:
 
-- **Standard members** access the gym floor and can book fitness classes.
-- **Premium members** additionally access the swimming pool, personal training, and the VIP wellness suites.
-- Entry-door scanners perform face matching and send a trusted template ID plus confidence score to the API; the API validates access rules.
+- **Basic:** gym floor access.
+- **Standard:** gym floor access and class and pool bookings.
+- **Premium:** Standard benefits plus refreshments, personal training, training plans, and VIP wellness areas.
+
+These are the seeded plans; managers can configure plans and entitlements. Entry-door scanners perform face matching and send a trusted template ID plus confidence score to the API; the API validates access rules.
 
 The business rules include membership plans with configurable booking windows and weekly limits, VIP room capacity enforcement with automatic waiting lists, booking eligibility checks before any reservation is accepted, and automated notifications when significant events occur.
 
@@ -46,15 +48,9 @@ The business rules include membership plans with configurable booking windows an
 
 ## Design Patterns Used
 
-The patterns below are intentional parts of the application design, rather than
-names applied to every framework feature. The role names use the course/GoF
-terminology. A class can play more than one practical role, but each mapping below
-identifies the important collaboration in the code.
-
-The paths below are in the Part 1 `app/` on the `monolith` branch. In Part 2 each module moved into the
-service that owns it, for example `app/modules/access/policies.py` is
-`services/access/app/modules/access/policies.py`. The Observer between booking or
-membership and notifications became events between services (Redis Streams).
+The role names use course/GoF terminology. Unless otherwise noted, paths refer to
+Part 1 on the `monolith` branch. In Part 2, feature modules live under their owning
+service, for example `services/access/app/modules/access/policies.py`.
 
 ### Strategy — choose an access rule without changing the check-in workflow
 
@@ -127,6 +123,11 @@ textbook `Subject` that keeps an in-memory observer list, events are made durabl
 first and live delivery happens only after the transaction succeeds. That avoids
 notifying a member about a change that is later rolled back.
 
+**Part 2:** Booking and membership publish events to Redis Streams after committing.
+The notification service consumes them in `services/notification/app/events.py`;
+`NotificationService.record_event` stores each notification before live SSE delivery.
+Publishing is best effort: a Redis failure after commit can leave an event unpublished.
+
 ### State — make membership actions depend on lifecycle state
 
 **Intent:** represent state-specific behaviour in separate objects instead of
@@ -159,6 +160,9 @@ is complete.
 
 The builder keeps data-gathering details out of the booking operation and prevents a
 partially populated context from reaching the business rules.
+
+**Part 2:** The builder lives in `services/booking/app/modules/bookings/builder.py`
+and obtains membership data through `MembershipReader` and Redis snapshots.
 
 ### Decorator — wrap the HTTP application with CORS behaviour
 
@@ -196,21 +200,22 @@ language-level decorators are separate from this GoF Decorator collaboration.
 - **Gateway** (`gateway/`): Nginx routes each `/api/v1/...` path to its service. It never routes `/internal` paths.
 - **A database per service** on one PostgreSQL server (`bfs_identity`, `bfs_membership`, ...). No foreign keys cross services.
 - **Events** on Redis Streams, one stream per producer (`events:membership`, `events:booking`, `events:equipment`, ...). Each consumer has its own group, and delivery is at least once.
-- **Read models** in Redis: membership and identity write snapshots that booking and access read instead of calling them.
+- **Read models** in Redis: booking and access read snapshots written by membership and identity. On a cache miss, they call the owning service's internal endpoint.
 - **Shared package** (`shared/`): token checks, settings, the event bus, snapshots and test helpers, installed by every service.
 - Each service is in `services/<name>/`, with its own `app/`, `migrations/` and `tests/`, and keeps the MVC layering below.
 
 ### Part 1: modular monolith
 
-The Part 1 code (`app/` on `main`) follows a **modular monolithic MVC/REST architecture**:
+The Part 1 code (`app/` on `monolith`) follows a **modular monolithic MVC/REST architecture**:
 
 - **Models** (`app/models/`) — SQLAlchemy ORM models define the database schema.
 - **Services** (`app/modules/*/service.py`, `app/modules/*/*_service.py`) — contain all business logic; routers never query the database directly.
 - **Routers/Controllers** (`app/api/*`, `app/modules/*/endpoints/v1.py`) — FastAPI route handlers that validate requests, call services, and return responses.
 
-### Data Models & Entity Relationships
+### Part 1: Data Models & Entity Relationships
 
-The relational domain model is built on SQLAlchemy 2.0 with strict foreign key constraints, cascading policies, and uniqueness rules:
+The following diagram and relationship table describe the Part 1 monolith. Part 2
+uses separate service databases and does not have cross-service foreign keys.
 
 ```mermaid
 erDiagram
@@ -363,7 +368,7 @@ external API key.
 
 1. Set `SCANNER_DEVICE_KEYS='{"test-sauna-key":"vip_sauna"}'` and optionally set
    `BIOMETRIC_MIN_CONFIDENCE=0.80` in `.env.docker`, then recreate the access service
-   (`docker compose --env-file .env.docker up -d --force-recreate access`; on `main`, the `api` service).
+   (`docker compose --env-file .env.docker up -d --force-recreate access`; on `monolith`, the `api` service).
 2. Register and log in as a member, upload an enrolment image, and copy the returned `template_id`.
    The bundled Postman collection saves it as `{{biometricTemplateId}}` automatically.
 3. Send `POST /api/v1/access/device-check-in` with `X-Device-Key: test-sauna-key` and:
@@ -417,10 +422,10 @@ docker compose --env-file .env.docker exec cache-redis redis-cli XRANGE events:e
 
 ### Monolith (Part 1)
 
-The monolith runs from the `main` branch:
+The monolith runs from the `monolith` branch:
 
 ```bash
-git switch main
+git switch monolith
 cp .env.docker.example .env.docker   # then replace the placeholder secrets
 docker compose --env-file .env.docker up --build -d
 ```
@@ -428,7 +433,7 @@ docker compose --env-file .env.docker up --build -d
 The `migrate` service applies the schema before the API starts. Swagger is at
 `http://localhost:8000/docs`; pgAdmin is at `http://localhost:5050`.
 
-On `main`, two things in `.env.docker.example` need changing:
+On `monolith`, two things in `.env.docker.example` need changing:
 
 - `PGADMIN_DEFAULT_EMAIL`: pgAdmin rejects `admin@bfs-gym.local`, so use an address such as `admin@example.com`.
 - Postgres is published on `POSTGRES_PORT` (5432), which the API also uses inside Docker. If Postgres is
@@ -457,7 +462,7 @@ docker compose --env-file .env.docker --profile stripe up -d --build
 docker compose --env-file .env.docker --profile stripe logs -f stripe-listener
 ```
 
-After it starts, copy the `whsec_...` signing secret from the `stripe-listener` container logs into `STRIPE_WEBHOOK_SECRET` in `.env.docker`, then recreate the membership container so it receives the new environment value (on `main`, recreate `api` instead):
+After it starts, copy the `whsec_...` signing secret from the `stripe-listener` container logs into `STRIPE_WEBHOOK_SECRET` in `.env.docker`, then recreate the membership container so it receives the new environment value (on `monolith`, recreate `api` instead):
 
 ```powershell
 docker compose --env-file .env.docker up -d --force-recreate membership
@@ -473,7 +478,7 @@ The webhook verifies the Stripe signature, ignores duplicate event IDs, and acti
    Apple Pay and Google Pay are card wallets, not valid separate API method names.
 2. Start the Stripe listener above and copy its current `whsec_...` value into
    `STRIPE_WEBHOOK_SECRET`; restart the API after changing it.
-3. Ensure an active membership plan exists. In Swagger (`/api/v1/memberships/docs`, or `/docs` on `main`) sign in as a manager, create a
+3. Ensure an active membership plan exists. In Swagger (`/api/v1/memberships/docs`, or `/docs` on `monolith`) sign in as a manager, create a
    plan with `POST /api/v1/memberships/plans`, then register/sign in as a member. In Postman, use
    the **Stripe Checkout** folder after setting `planId` and logging in; the collection saves the
    returned `checkoutUrl`.
@@ -553,16 +558,22 @@ BFS_TEST_REDIS_URL=redis://127.0.0.1:6379/15 \
 uv run python -m unittest discover -s tests -t . -v
 ```
 
-Static checks and the migration check, also per folder:
+Run static checks in each service and in the shared package:
 
 ```bash
 uv run ruff check .
 uv run ruff format --check .
+```
+
+For each service, also check its migrations against its models:
+
+```bash
 uv run alembic check
 ```
 
-CI (`.github/workflows/ci.yml`) runs all of these for every service and the shared package in a
-matrix, and a "Software metrics" job reports Radon complexity, maintainability and size per service.
+CI (`.github/workflows/ci.yml`) runs static checks and tests for each service and the shared
+package, plus migration checks for services. A "Software metrics" job reports Radon complexity,
+maintainability and size per service.
 
 The live Stripe sandbox test is opt-in. Run it only with a valid `sk_test_...` key from `services/membership`;
 it creates a Checkout Session but never charges a card:
@@ -571,7 +582,7 @@ it creates a Checkout Session but never charges a card:
 BFS_STRIPE_INTEGRATION_TEST=1 uv run --env-file ../../.env python -m unittest tests.test_payment_gateway -v
 ```
 
-The Part 1 tests are in `tests/` on `main` and run from the repository root with
+The Part 1 tests are in `tests/` on `monolith` and run from the repository root with
 `uv run python -m unittest discover -s tests -v`.
 
 ## Assignment Mapping
@@ -582,10 +593,10 @@ The Part 1 tests are in `tests/` on `main` and run from the repository root with
 | Use-case diagrams | Report section 4.2 |
 | UML diagram sources (PlantUML and Mermaid) | [`docs/diagrams/`](docs/diagrams/README.md) |
 | Design-pattern roles and code mapping | [Design Patterns Used](#design-patterns-used) |
-| Automated tests | Part 1: `tests/` on `main`; Part 2: `shared/tests/` and `services/*/tests/` (Unit, Integration, and DB tests) |
+| Automated tests | Part 1: `tests/` on `monolith`; Part 2: `shared/tests/` and `services/*/tests/` (Unit, Integration, and DB tests) |
 | CI/CD | `.github/workflows/ci.yml` (Lint, DB Integration Tests, Metrics) |
 | Metrics + refactoring | `BookingService.create` refactored (complexity 10 -> 2), Radon CI job |
-| AI Chain of Responsibility (Feature A) | `app/modules/members/photo_validation.py` on `main`; `services/identity/app/modules/members/photo_validation.py` in Part 2 *(OpenCV photo quality check)* |
+| AI Chain of Responsibility (Feature A) | `app/modules/members/photo_validation.py` on `monolith`; `services/identity/app/modules/members/photo_validation.py` in Part 2 *(OpenCV photo quality check)* |
 | Part 2: microservices | `services/`, `shared/`, `gateway/`, `compose.yml` |
 | Part 2: decomposition, MicroValid scores and OCL | `docs/msa/` |
 | Part 2: CI per service and metrics | `.github/workflows/ci.yml` |

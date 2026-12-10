@@ -1,11 +1,4 @@
-"""Booking's read-only view of membership data.
-
-Replaces the monolith's MembershipService. The membership service owns memberships and
-writes each member's current membership (with its plan) to a Redis snapshot. Booking reads
-that snapshot through shared.snapshots.get_membership(), which only calls membership's
-/internal endpoint when the key is missing (e.g. after a Redis restart). Booking never
-reads membership's database.
-"""
+"""Read membership snapshots, falling back to the owning service on cache misses."""
 
 from http import HTTPStatus
 from uuid import UUID

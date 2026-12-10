@@ -39,8 +39,7 @@ def _internal_token() -> str:
 
 
 def _unavailable(service: str) -> AppError:
-    # The snapshot is missing and the owning service cannot be reached: refuse rather than
-    # guess, and point the member to staff (who can use a manual check-in).
+    # Refuse access when the missing snapshot cannot be retrieved from its owner.
     return AppError(
         f"{service} information is unavailable, please ask a member of staff",
         HTTPStatus.SERVICE_UNAVAILABLE,

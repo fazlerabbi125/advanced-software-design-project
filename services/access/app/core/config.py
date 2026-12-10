@@ -8,7 +8,6 @@ from shared.settings import ServiceSettings
 
 class Settings(ServiceSettings):
     app_name: str = "BFS Gym access service"
-    # This service's own database on the shared Postgres server.
     postgres_db: str = "bfs_access"
 
     biometric_min_confidence: float = Field(default=0.80, ge=0, le=1)

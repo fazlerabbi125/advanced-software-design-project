@@ -1,5 +1,3 @@
-"""Kept so moved Part 1 code can import from its old path; the code lives in shared."""
-
 from shared.pagination import (
     CursorDirection,
     CursorMeta,

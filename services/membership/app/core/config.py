@@ -8,7 +8,6 @@ from shared.settings import ServiceSettings
 
 class Settings(ServiceSettings):
     app_name: str = "BFS Gym membership service"
-    # This service's own database on the shared Postgres server.
     postgres_db: str = "bfs_membership"
 
     # Use Stripe test keys (sk_test_...) for local development and demos.

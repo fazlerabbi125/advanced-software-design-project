@@ -2,8 +2,7 @@
 
 BFS_TEST_DATABASE_URL=postgresql+asyncpg://... uv run python -m unittest discover -s tests -v
 Each test creates and drops its own schema in that database (shared.testing).
-Members and their memberships are not rows any more: a member is just an id, and their
-membership is a snapshot held by FakeMemberships (the real service reads it from Redis).
+FakeMemberships supplies membership snapshots without connecting to Redis.
 """
 
 import asyncio
@@ -136,7 +135,6 @@ class BookingServiceTests(DatabaseTestCase):
         with self.assertRaises(AppError) as raised:
             await self.book(session_id, other)
         self.assertEqual(raised.exception.position, 1)
-        # Trying again does not add a second waiting-list entry.
         with self.assertRaises(AppError):
             await self.book(session_id, other)
         async with self.sessions() as session:

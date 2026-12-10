@@ -1,6 +1,5 @@
 """Constants used only by the membership service."""
 
-# Every event membership publishes goes to this Redis stream.
 MEMBERSHIP_EVENT_STREAM = "events:membership"
 # Upper limits for manager-configured plans. Larger values overflow date arithmetic in
 # booking and renewal (e.g. now + timedelta(days=...)), or are clearly typos.

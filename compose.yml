@@ -59,8 +59,6 @@ services:
     <<: *service
     build: { context: ., args: { SERVICE: notification } }
 
-  # Booking, access and equipment start as empty skeletons until their owners move their
-  # modules in; the gateway already routes to them.
   booking:
     <<: *service
     build: { context: ., args: { SERVICE: booking } }

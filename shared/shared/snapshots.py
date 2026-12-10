@@ -1,19 +1,7 @@
-"""Read models in Redis, owned and written by one service, read by others.
+"""Redis read models for identity and membership, with internal HTTP fallback on cache misses.
 
-Membership writes each member's current membership and each plan's rules; identity writes
-whether a user is active and which user a biometric template belongs to. Booking and access
-read these keys instead of calling those services, so they never wait for an event consumer.
-
-Writes use an optimistic Redis transaction (WATCH/MULTI/EXEC):
-
-1. WATCH the key and read the version stored with it.
-2. If our version is newer, MULTI -> HSET the snapshot (+ XADD the event) -> EXEC, so the
-   snapshot and the event are written together or not at all.
-3. If another client changed the key between WATCH and EXEC, EXEC fails and we retry.
-4. If the stored version is already newer, only the event is published.
-
-If a key is missing (e.g. Redis was restarted), readers call the owning service's internal
-endpoint, which reads the database and writes the key again.
+Versioned writes use optimistic transactions. When both an event and stream are supplied,
+the event is appended in the same transaction, even if the snapshot is not newer.
 """
 
 import json

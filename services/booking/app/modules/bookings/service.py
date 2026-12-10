@@ -54,7 +54,7 @@ def offer_deadline(offered_at: datetime, timetable_session: TimetableSession) ->
 
 def check_in_deadline(booking: Booking) -> datetime:
     """When a confirmed booking that has not been checked in becomes a no-show."""
-    # A booking made after the start still gets the full grace period from when it was made.
+    # Late bookings get grace from creation, capped at the session end.
     deadline = max(booking.starts_at, booking.created_at) + timedelta(
         minutes=CHECK_IN_GRACE_MINUTES
     )
@@ -62,7 +62,7 @@ def check_in_deadline(booking: Booking) -> datetime:
 
 
 def check_in_opens_at(booking: Booking) -> datetime:
-    """The earliest moment the member can check in to a booked self.session."""
+    """The earliest moment the member can check in to a booked session."""
     return booking.starts_at - timedelta(minutes=CHECK_IN_OPENS_MINUTES)
 
 

@@ -23,7 +23,6 @@ async def lifespan(application: FastAPI):
     scheduler = create_scheduler() if settings.enable_booking_jobs else None
     if scheduler is not None:
         scheduler.start()
-    # Listen for equipment events to keep booking's copy of units up to date.
     consumer = asyncio.create_task(build_consumer().run_forever(), name="booking-events")
     try:
         yield
@@ -40,7 +39,6 @@ async def lifespan(application: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     lifespan=lifespan,
-    # Served under the service's own prefix so the gateway can route the docs too.
     docs_url="/api/v1/bookings/docs",
     openapi_url="/api/v1/bookings/openapi.json",
     redoc_url=None,

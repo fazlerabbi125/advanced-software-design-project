@@ -1,8 +1,7 @@
 """Equipment events booking listens to, to keep its copy of units up to date.
 
 Equipment publishes on its own stream (events:equipment). Booking reads it with its own
-consumer group, so it receives every equipment event once. Delivery is at-least-once, so
-each handler is safe to run twice for the same event.
+consumer group. Delivery is at-least-once, so handlers must tolerate duplicate events.
 
 The event types are in shared.events.EventType, the contract both services import. Data
 always carries "unit_id":

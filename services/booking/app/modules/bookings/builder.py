@@ -1,12 +1,4 @@
-"""Builder that assembles a BookingContext step by step.
-
-Pattern: Builder (creational). The eligibility rules (Chain of Responsibility) need a
-context made from several separate queries: the timetable session, the member's
-membership, their bookings that week, their recent no-shows and, for equipment, their
-slots of that type on the day. The builder keeps
-that loading out of BookingService.create, lets each step be tested on its own, and
-refuses to build a context that is missing a required part.
-"""
+"""Assemble the data required by the booking eligibility rules."""
 
 from __future__ import annotations
 

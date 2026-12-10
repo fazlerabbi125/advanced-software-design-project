@@ -1,8 +1,4 @@
-"""The equipment service against a real PostgreSQL database, and the events it publishes.
-
-The slot-moving tests from the monolith's test_equipment_faults.py belong to booking now.
-Database tests need a disposable database in BFS_TEST_DATABASE_URL and are skipped otherwise.
-"""
+"""Equipment and event tests; database tests require a disposable BFS_TEST_DATABASE_URL."""
 
 import asyncio
 import json

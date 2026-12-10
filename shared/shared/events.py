@@ -1,8 +1,7 @@
 """Events between services, carried by Redis Streams.
 
 - Each producer appends to its own stream, ``events:<service>`` (e.g. ``events:membership``).
-- Each consuming service reads with its own consumer group, so every service receives every
-  event once (fan-out). Two instances of the same service would share the work.
+- Each consuming service reads with its own consumer group, enabling fan-out.
 - A message is acknowledged (``XACK``) only after its handler succeeds. A failed message stays
   pending and is retried after an increasing, jittered delay (about 1, 2, 4, 8 s); after
   ``EVENT_MAX_DELIVERIES`` it moves to ``events:dead``.
@@ -117,8 +116,8 @@ async def ensure_groups(redis: Redis, group: str, streams: list[str]) -> None:
 class EventConsumer:
     """Reads this service's consumer group across several streams and runs handlers in order.
 
-    One instance per service process. The consumer name equals the group name, so after a
-    restart the same consumer picks up its own unacknowledged messages first.
+    The consumer name equals the group name, so instances share that consumer identity and
+    a restart can pick up its unacknowledged messages.
     """
 
     def __init__(self, redis: Redis, group: str, handlers: StreamHandlers) -> None:

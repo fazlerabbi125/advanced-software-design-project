@@ -1,43 +1,83 @@
 {
   "info": {
     "name": "BFS Gym API",
+    "description": "Import this collection and run it through the API gateway. Register generates a member email; Login saves the tokens. Staff and manager requests require signing in with an account of the appropriate role. Session dates default to tomorrow and can be overridden with the date variables. Booking and access may receive equipment or membership updates asynchronously.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:8000/api/v1" },
     { "key": "accessToken", "value": "" },
     { "key": "refreshToken", "value": "" },
+    { "key": "memberEmail", "value": "" },
+    { "key": "memberPassword", "value": "correct-horse-battery-staple" },
     { "key": "memberId", "value": "" },
     { "key": "planId", "value": "1" },
+    { "key": "managedPlanId", "value": "" },
     { "key": "checkoutUrl", "value": "" },
     { "key": "stripeSessionId", "value": "" },
     { "key": "deviceKey", "value": "test-sauna-key" },
     { "key": "biometricTemplateId", "value": "" },
     { "key": "sessionId", "value": "1" },
     { "key": "bookingId", "value": "1" },
+    { "key": "notificationId", "value": "" },
+    { "key": "sessionStartsAt", "value": "" },
+    { "key": "classEndsAt", "value": "" },
+    { "key": "equipmentEndsAt", "value": "" },
+    { "key": "slotsEndAt", "value": "" },
     { "key": "waitlistEntryId", "value": "1" },
     { "key": "equipmentUnitId", "value": "1" },
     { "key": "faultId", "value": "1" }
   ],
+  "event": [{
+    "listen": "prerequest",
+    "script": {
+      "type": "text/javascript",
+      "exec": [
+        "const configuredStart = pm.variables.get('sessionStartsAt');",
+        "const start = configuredStart ? new Date(configuredStart) : new Date(Date.now() + 86400000);",
+        "if (!Number.isNaN(start.getTime())) {",
+        "  if (!configuredStart) pm.variables.set('sessionStartsAt', start.toISOString());",
+        "  if (!pm.variables.get('classEndsAt')) pm.variables.set('classEndsAt', new Date(start.getTime() + 45 * 60000).toISOString());",
+        "  if (!pm.variables.get('equipmentEndsAt')) pm.variables.set('equipmentEndsAt', new Date(start.getTime() + 30 * 60000).toISOString());",
+        "  if (!pm.variables.get('slotsEndAt')) pm.variables.set('slotsEndAt', new Date(start.getTime() + 8 * 3600000).toISOString());",
+        "}"
+      ]
+    }
+  }],
   "item": [
     {
       "name": "Auth",
       "item": [
         {
           "name": "Register",
+          "description": "Creates a member with a generated email. Login uses the saved memberEmail and memberPassword variables.",
+          "event": [{
+            "listen": "prerequest",
+            "script": {
+              "type": "text/javascript",
+              "exec": ["pm.collectionVariables.set('memberEmail', 'member-' + pm.variables.replaceIn('{{$randomUUID}}') + '@example.com');"]
+            }
+          }, {
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('memberId', pm.response.json().id);"]
+            }
+          }],
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"member@example.com\",\n  \"password\": \"correct-horse-battery-staple\",\n  \"name\": \"Example Member\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{memberEmail}}\",\n  \"password\": \"{{memberPassword}}\",\n  \"name\": \"Example Member\"\n}" },
             "url": "{{baseUrl}}/auth/register"
           }
         },
         {
           "name": "Login",
+          "description": "Uses the registered member's credentials. Change the request body to sign in as staff or a manager.",
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"member@example.com\",\n  \"password\": \"correct-horse-battery-staple\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{memberEmail}}\",\n  \"password\": \"{{memberPassword}}\"\n}" },
             "url": "{{baseUrl}}/auth/login"
           },
           "event": [{
@@ -45,9 +85,11 @@
             "script": {
               "type": "text/javascript",
               "exec": [
-                "const body = pm.response.json();",
-                "pm.collectionVariables.set('accessToken', body.access_token);",
-                "pm.collectionVariables.set('refreshToken', body.refresh_token);"
+                "if (pm.response.code === 200) {",
+                "  const body = pm.response.json();",
+                "  pm.collectionVariables.set('accessToken', body.access_token);",
+                "  pm.collectionVariables.set('refreshToken', body.refresh_token);",
+                "}"
               ]
             }
           }]
@@ -59,7 +101,20 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{\n  \"refresh_token\": \"{{refreshToken}}\"\n}" },
             "url": "{{baseUrl}}/auth/refresh"
-          }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "if (pm.response.code === 200) {",
+                "  const body = pm.response.json();",
+                "  pm.collectionVariables.set('accessToken', body.access_token);",
+                "  pm.collectionVariables.set('refreshToken', body.refresh_token);",
+                "}"
+              ]
+            }
+          }]
         }
       ]
     },
@@ -80,7 +135,7 @@
             "script": {
               "type": "text/javascript",
               "exec": [
-                "pm.collectionVariables.set('biometricTemplateId', pm.response.json().template_id);"
+                "if (pm.response.code >= 200 && pm.response.code < 300) pm.collectionVariables.set('biometricTemplateId', pm.response.json().template_id);"
               ]
             }
           }]
@@ -117,9 +172,11 @@
             "script": {
               "type": "text/javascript",
               "exec": [
-                "const body = pm.response.json();",
-                "pm.collectionVariables.set('checkoutUrl', body.checkout_url);",
-                "pm.collectionVariables.set('stripeSessionId', body.payment_reference);"
+                "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                "  const body = pm.response.json();",
+                "  pm.collectionVariables.set('checkoutUrl', body.checkout_url);",
+                "  pm.collectionVariables.set('stripeSessionId', body.payment_reference);",
+                "}"
               ]
             }
           }]
@@ -130,7 +187,20 @@
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": "{{baseUrl}}/memberships/me/renew"
-          }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                "  const body = pm.response.json();",
+                "  pm.collectionVariables.set('checkoutUrl', body.checkout_url);",
+                "  pm.collectionVariables.set('stripeSessionId', body.payment_reference);",
+                "}"
+              ]
+            }
+          }]
         },
         {
           "name": "Cancel my membership",
@@ -162,9 +232,11 @@
             "script": {
               "type": "text/javascript",
               "exec": [
-                "const body = pm.response.json();",
-                "pm.collectionVariables.set('checkoutUrl', body.checkout_url);",
-                "pm.collectionVariables.set('stripeSessionId', body.payment_reference);"
+                "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                "  const body = pm.response.json();",
+                "  pm.collectionVariables.set('checkoutUrl', body.checkout_url);",
+                "  pm.collectionVariables.set('stripeSessionId', body.payment_reference);",
+                "}"
               ]
             }
           }]
@@ -175,7 +247,20 @@
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": "{{baseUrl}}/memberships/me/renew"
-          }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "type": "text/javascript",
+              "exec": [
+                "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                "  const body = pm.response.json();",
+                "  pm.collectionVariables.set('checkoutUrl', body.checkout_url);",
+                "  pm.collectionVariables.set('stripeSessionId', body.payment_reference);",
+                "}"
+              ]
+            }
+          }]
         },
         {
           "name": "Unsigned webhook is rejected (expected 400)",
@@ -206,25 +291,27 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"resource_name\": \"Spin class\",\n  \"resource_type\": \"class\",\n  \"starts_at\": \"2026-11-02T18:00:00Z\",\n  \"ends_at\": \"2026-11-02T18:45:00Z\",\n  \"capacity\": 12\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"resource_name\": \"Spin class\",\n  \"resource_type\": \"class\",\n  \"starts_at\": \"{{sessionStartsAt}}\",\n  \"ends_at\": \"{{classEndsAt}}\",\n  \"capacity\": 12\n}" },
             "url": "{{baseUrl}}/sessions"
-          }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('sessionId', pm.response.json().id);"] } }]
         },
         {
           "name": "Create equipment slot (staff)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"resource_name\": \"Squat Rack 2\",\n  \"resource_type\": \"equipment\",\n  \"starts_at\": \"2026-11-02T18:00:00Z\",\n  \"ends_at\": \"2026-11-02T18:30:00Z\",\n  \"capacity\": 1,\n  \"equipment_unit_id\": {{equipmentUnitId}}\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"resource_name\": \"Squat Rack\",\n  \"resource_type\": \"equipment\",\n  \"starts_at\": \"{{sessionStartsAt}}\",\n  \"ends_at\": \"{{equipmentEndsAt}}\",\n  \"capacity\": 1,\n  \"equipment_unit_id\": {{equipmentUnitId}}\n}" },
             "url": "{{baseUrl}}/sessions"
-          }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('sessionId', pm.response.json().id);"] } }]
         },
         {
           "name": "Generate equipment slots (staff)",
           "request": {
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"equipment_unit_id\": {{equipmentUnitId}},\n  \"starts_at\": \"2026-11-02T06:00:00Z\",\n  \"ends_at\": \"2026-11-02T22:00:00Z\",\n  \"slot_minutes\": 30\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"equipment_unit_id\": {{equipmentUnitId}},\n  \"starts_at\": \"{{sessionStartsAt}}\",\n  \"ends_at\": \"{{slotsEndAt}}\",\n  \"slot_minutes\": 30\n}" },
             "url": "{{baseUrl}}/sessions/equipment-slots"
           }
         },
@@ -248,7 +335,8 @@
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{\n  \"timetable_session_id\": {{sessionId}}\n}" },
             "url": "{{baseUrl}}/bookings"
-          }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('bookingId', pm.response.json().id);"] } }]
         },
         {
           "name": "Check in to booking",
@@ -256,6 +344,14 @@
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": "{{baseUrl}}/bookings/{{bookingId}}/check-in"
+          }
+        },
+        {
+          "name": "Cancel booking",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}"
           }
         },
         {
@@ -365,9 +461,10 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Student\",\n  \"price_minor\": 2500,\n  \"currency\": \"EUR\",\n  \"duration_days\": 30,\n  \"booking_window_days\": 2,\n  \"weekly_booking_limit\": 4,\n  \"entitlements\": [\"gym_floor_access\", \"class_booking\"]\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Student {{$randomUUID}}\",\n  \"price_minor\": 2500,\n  \"currency\": \"EUR\",\n  \"duration_days\": 30,\n  \"booking_window_days\": 2,\n  \"weekly_booking_limit\": 4,\n  \"entitlements\": [\"gym_floor_access\", \"class_booking\"]\n}" },
             "url": "{{baseUrl}}/memberships/plans"
-          }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code >= 200 && pm.response.code < 300) pm.collectionVariables.set('managedPlanId', pm.response.json().id);"] } }]
         },
         {
           "name": "Update plan",
@@ -375,7 +472,7 @@
             "method": "PATCH",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{\n  \"weekly_booking_limit\": 6,\n  \"entitlements\": [\"gym_floor_access\", \"class_booking\", \"pool_booking\"]\n}" },
-            "url": "{{baseUrl}}/memberships/plans/4"
+            "url": "{{baseUrl}}/memberships/plans/{{managedPlanId}}"
           }
         },
         {
@@ -383,7 +480,7 @@
           "request": {
             "method": "DELETE",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
-            "url": "{{baseUrl}}/memberships/plans/4"
+            "url": "{{baseUrl}}/memberships/plans/{{managedPlanId}}"
           }
         }
       ]
@@ -404,9 +501,10 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Squat Rack 2\",\n  \"equipment_type\": \"squat rack\",\n  \"zone\": \"gym_floor\"\n}" },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Squat Rack {{$randomUUID}}\",\n  \"equipment_type\": \"squat rack\",\n  \"zone\": \"gym_floor\"\n}" },
             "url": "{{baseUrl}}/equipment"
-          }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('equipmentUnitId', pm.response.json().id);"] } }]
         },
         {
           "name": "Report fault",
@@ -415,7 +513,8 @@
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
             "body": { "mode": "raw", "raw": "{\n  \"description\": \"The safety catch on the left side is bent\"\n}" },
             "url": "{{baseUrl}}/equipment/{{equipmentUnitId}}/faults"
-          }
+          },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["if (pm.response.code === 201) pm.collectionVariables.set('faultId', pm.response.json().id);"] } }]
         },
         {
           "name": "List reported faults (staff)",
@@ -447,6 +546,28 @@
             "method": "POST",
             "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
             "url": "{{baseUrl}}/equipment/faults/{{faultId}}/resolve"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "Stream unread and live notifications",
+          "description": "Uses an SSE streaming response. Copy an event's ID into notificationId before marking it read. Unread notifications replay on reconnect; deduplicate by ID.",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Accept", "value": "text/event-stream" }],
+            "url": "{{baseUrl}}/notifications/stream"
+          }
+        },
+        {
+          "name": "Mark notification read",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/notifications/{{notificationId}}/read"
           }
         }
       ]

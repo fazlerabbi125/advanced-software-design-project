@@ -53,12 +53,7 @@ class NotificationPublisher:
 
 
 class NotificationService(BaseService):
-    """Turns events from other services into durable notifications (the Observer).
-
-    In Part 1 the booking and membership services called an observer inside their own
-    transactions. Now they publish events, and this service observes those events: it stores
-    one notification per event and then pushes it to the member's live SSE stream.
-    """
+    """Store one notification per source event; publish when this service commits it."""
 
     def __init__(self, session: AsyncSession, publisher: NotificationPublisher) -> None:
         super().__init__(session)
@@ -132,8 +127,7 @@ class NotificationFeed(BaseService):
                 (NotificationPublisher.payload(notification), notification.id)
                 for notification in await self.unread_for_user(user_id)
             ]
-            # Release the read transaction (and its pooled connection) before the long-lived
-            # live loop; this is not error handling.
+            # Release the database connection before waiting for live events.
             await self.session.rollback()
             for payload, notification_id in unread:
                 yield ServerSentEvent(

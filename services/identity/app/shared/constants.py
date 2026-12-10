@@ -1,6 +1,5 @@
 """Constants used only by the identity service."""
 
-# Every event identity publishes goes to this Redis stream.
 IDENTITY_EVENT_STREAM = "events:identity"
 MIN_PASSWORD_LENGTH = 12
 MAX_BIOMETRIC_IMAGE_BYTES = 5 * 1024 * 1024

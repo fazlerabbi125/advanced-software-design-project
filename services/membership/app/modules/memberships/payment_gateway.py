@@ -1,17 +1,4 @@
-"""Payment gateway interface and concrete implementations.
-
-Factory Method pattern
------------------------
-``PaymentGatewayFactory.create(settings)`` is the factory method. It reads the
-``PAYMENT_PROVIDER`` setting and returns the right concrete gateway. All caller
-code only knows about the ``PaymentGateway`` abstract contract — it never inspects
-environment variables or decides which provider to use.
-
-Adding a new provider (e.g. PayPal) means:
-  1. Implement ``PaypalGateway(PaymentGateway)``.
-  2. Add one ``elif`` branch inside ``PaymentGatewayFactory.create``.
-  3. No other files change.
-"""
+"""Payment gateway contract and provider selection."""
 
 from __future__ import annotations
 
@@ -60,22 +47,7 @@ class PaymentGateway(ABC):
 
 
 class StripeCheckoutGateway(PaymentGateway):
-    """Real Stripe Checkout gateway (sandbox / production depending on key).
-
-    How it works:
-    1. ``create_checkout()`` creates a Stripe Checkout Session and returns a PENDING
-       result that includes a ``checkout_url``.
-    2. The API returns that URL to the client. The member is redirected to
-       Stripe's hosted payment page.
-    3. After payment, Stripe sends a ``checkout.session.completed`` webhook
-       to ``POST /api/v1/payments/stripe/webhook``.
-    4. The webhook handler verifies the Stripe-Signature, looks up the
-       membership by session ID, and sets its status to ACTIVE.
-
-    The ``MockPaymentGateway`` has been removed. For automated tests, mock
-    ``PaymentGatewayFactory.create`` at the dependency-injection level so
-    tests never call Stripe's API.
-    """
+    """Create Stripe Checkout sessions; verified webhooks determine payment outcomes."""
 
     def __init__(self, secret_key: str, success_url: str, cancel_url: str | None = None) -> None:
         import stripe
@@ -118,12 +90,7 @@ class StripeCheckoutGateway(PaymentGateway):
 
 
 class PaymentGatewayFactory:
-    """Factory Method: creates the right payment gateway from application settings.
-
-    The factory is the only place that reads ``PAYMENT_PROVIDER``. Service
-    code receives a ``PaymentGateway`` and calls ``.create_checkout()`` — it has no
-    knowledge of which provider is behind it.
-    """
+    """Create the configured payment gateway."""
 
     @staticmethod
     def create(settings: Settings) -> PaymentGateway:

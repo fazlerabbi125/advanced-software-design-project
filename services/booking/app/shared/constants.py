@@ -1,6 +1,3 @@
-"""Constants used only by the booking service (moved from the Part 1 monolith)."""
-
-# Every event booking publishes goes to this Redis stream (notification reads it).
 BOOKING_EVENT_STREAM = "events:booking"
 # Members who miss this many booked sessions in the window cannot book again until
 # the oldest no-show falls outside the window.

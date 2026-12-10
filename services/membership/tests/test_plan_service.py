@@ -1,10 +1,4 @@
-"""Membership plans, purchases, renewals and the Stripe webhook against a throwaway Postgres
-schema (BFS_TEST_DATABASE_URL).
-
-Ported from Part 1. Members are plain UUIDs now: the users table lives in identity's own
-database. The Part 1 test that booked sessions under a new plan moved out with BookingService;
-booking's suite owns it now.
-"""
+"""Membership plans and payments against a disposable PostgreSQL schema (BFS_TEST_DATABASE_URL)."""
 
 from datetime import timedelta
 from uuid import uuid4

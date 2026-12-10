@@ -30,7 +30,6 @@ async def lifespan(application: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     lifespan=lifespan,
-    # Served under the service's own prefix so the gateway can route the docs too.
     docs_url="/api/v1/memberships/docs",
     openapi_url="/api/v1/memberships/openapi.json",
     redoc_url=None,

@@ -38,8 +38,7 @@ class ScannerCheckInService(BaseService):
         *,
         commit: bool = True,
     ) -> CheckInResult:
-        """Check a scanned member in. A refused scan is saved as a DeniedAccessAttempt before
-        the error is raised, so every refusal is audited."""
+        """Check in a scanned member and record confidence, template, or access denials."""
         if payload.confidence < get_settings().biometric_min_confidence:
             await self._record_denial(payload, scanner, DeniedAccessReason.LOW_CONFIDENCE)
             await self.save(commit=commit)

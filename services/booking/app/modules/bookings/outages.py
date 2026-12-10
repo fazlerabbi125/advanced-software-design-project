@@ -137,7 +137,6 @@ class UnitOutageHandler(BaseService):
                 .with_for_update()
             )
         ).all()
-        # Every booking holding a place is cancelled, so the slot really is empty afterwards.
         for booking in bookings:
             booking.status = BookingStatus.CANCELLED
         await self.session.execute(
